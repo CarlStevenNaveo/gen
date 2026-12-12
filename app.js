@@ -96,26 +96,30 @@
     return Number(val.toFixed(6)).toString();
   }
 
-  // Theme management
+  // Theme management (default: dark blue + yellow; optional light toggle)
   function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    const isDark = theme === 'dark';
-    dom.iconMoon.classList.toggle('hidden', isDark);
-    dom.iconSun.classList.toggle('hidden', !isDark);
-    dom.themeLabel.textContent = isDark ? 'Light' : 'Dark';
+    const isLight = theme === 'light';
+    if (isLight) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    dom.iconMoon.classList.toggle('hidden', !isLight);
+    dom.iconSun.classList.toggle('hidden', isLight);
+    dom.themeLabel.textContent = isLight ? 'Dark Blue' : 'Light';
     try {
-      localStorage.setItem('ce351-theme', theme);
+      localStorage.setItem('ce351-theme-v2', isLight ? 'light' : 'dark-blue');
     } catch (_) {}
     graph.render();
   }
 
   dom.themeToggle.addEventListener('click', () => {
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    applyTheme(isDark ? 'light' : 'dark');
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    applyTheme(isLight ? 'dark-blue' : 'light');
   });
 
   try {
-    if (localStorage.getItem('ce351-theme') === 'dark') applyTheme('dark');
+    if (localStorage.getItem('ce351-theme-v2') === 'light') applyTheme('light');
   } catch (_) {}
 
   // Keypad symbol insertion
