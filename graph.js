@@ -1,6 +1,6 @@
 /**
- * CE351 Numerical Solutions for CE — Clean Theme-Aware Function Plotter
- * Draws y = f(x), axes, root markers, and live hover (x, f(x)) coordinates.
+ * CE351 Numerical Equation Solver — Theme-Aware Function Plotter
+ * Supports HiDPI rendering, hover inspection, drag-to-pan, and zoom controls.
  */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
@@ -45,7 +45,10 @@
       this.solutions = [];
       this.activeIndex = 0;
       this.view = { xMin: -6, xMax: 6, yMin: -6, yMax: 6 };
+      this.defaultView = { ...this.view };
       this.hoverPoint = null;
+      this.isDragging = false;
+      this.dragStart = null;
       this.width = 0;
       this.height = 0;
       this.dpr = 1;
@@ -59,36 +62,87 @@
       const get = (k, fb) => (styles.getPropertyValue(k) || '').trim() || fb;
       return {
         bg: get('--canvas-bg', '#ffffff'),
-        gridMinor: get('--grid-minor', '#f1f5f9'),
-        gridMajor: get('--grid-major', '#e2e8f0'),
+        gridMajor: get('--grid-major', '#edf2f7'),
         axis: get('--axis-color', '#64748b'),
-        curve: get('--curve-color', '#801830'),
-        root: get('--success', '#0f766e'),
-        text: get('--text-muted', '#64748b')
+        curve: get('--curve-color', '#7f1d32'),
+        root: get('--ok', '#0d9488'),
+        text: get('--text-3', '#64748b')
       };
     }
 
     _bindEvents() {
       const c = this.canvas;
-      c.addEventListener('mousemove', (e) => {
+
+      c.addEventListener('mousedown', (e) => {
+        this.isDragging = true;
+        c.style.cursor = 'grabbing';
+        this.dragStart = { x: e.clientX, y: e.clientY, view: { ...this.view } };
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (this.isDragging && this.dragStart) {
+          const rect = c.getBoundingClientRect();
+          const dx = ((e.clientX - this.dragStart.x) / rect.width) * (this.dragStart.view.xMax - this.dragStart.view.xMin);
+          const dy = ((e.clientY - this.dragStart.y) / rect.height) * (this.dragStart.view.yMax - this.dragStart.view.yMin);
+          this.view.xMin = this.dragStart.view.xMin - dx;
+          this.view.xMax = this.dragStart.view.xMax - dx;
+          this.view.yMin = this.dragStart.view.yMin + dy;
+          this.view.yMax = this.dragStart.view.yMax + dy;
+          this.render();
+          return;
+        }
+
         if (!this.parsedEq || !this.width) return;
         const rect = c.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const x = this.view.xMin + (px / rect.width) * (this.view.xMax - this.view.xMin);
-        const fx = this.parsedEq.f(x);
-        this.hoverPoint = { x, fx };
-        if (this.hoverEl) {
-          this.hoverEl.textContent = `x = ${fmtCoord(x)}, f(x) = ${fmtCoord(fx)}`;
-          this.hoverEl.classList.add('visible');
+        if (
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom
+        ) {
+          const px = e.clientX - rect.left;
+          const x = this.view.xMin + (px / rect.width) * (this.view.xMax - this.view.xMin);
+          const fx = this.parsedEq.f(x);
+          this.hoverPoint = { x, fx };
+          if (this.hoverEl) {
+            this.hoverEl.textContent = `x = ${fmtCoord(x)}, f(x) = ${fmtCoord(fx)}`;
+            this.hoverEl.classList.add('visible');
+          }
+          this.render();
+        } else if (this.hoverPoint) {
+          this.hoverPoint = null;
+          if (this.hoverEl) this.hoverEl.classList.remove('visible');
+          this.render();
         }
-        this.render();
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (this.isDragging) {
+          this.isDragging = false;
+          c.style.cursor = 'grab';
+          this.dragStart = null;
+        }
       });
 
       c.addEventListener('mouseleave', () => {
-        this.hoverPoint = null;
-        if (this.hoverEl) this.hoverEl.classList.remove('visible');
-        this.render();
+        if (!this.isDragging) {
+          this.hoverPoint = null;
+          if (this.hoverEl) this.hoverEl.classList.remove('visible');
+          this.render();
+        }
       });
+
+      c.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const rect = c.getBoundingClientRect();
+          const relX = (e.clientX - rect.left) / rect.width;
+          const relY = (e.clientY - rect.top) / rect.height;
+          this.zoomAt(e.deltaY > 0 ? 1.18 : 1 / 1.18, relX, relY);
+        },
+        { passive: false }
+      );
 
       if (typeof ResizeObserver !== 'undefined') {
         this._raf = null;
@@ -129,14 +183,43 @@
       this.render();
     }
 
-    setActiveRoot(index) {
-      this.activeIndex = index;
+    zoomAt(factor, relX = null, relY = null) {
+      const { xMin, xMax, yMin, yMax } = this.view;
+      let rx = relX;
+      let ry = relY;
+      // When zooming via toolbar buttons, anchor around the active root (root, 0) if visible
+      if (rx === null || ry === null) {
+        const activeSol = this.solutions[this.activeIndex];
+        if (activeSol && Number.isFinite(activeSol.root)) {
+          rx = Math.max(0.15, Math.min(0.85, (activeSol.root - xMin) / (xMax - xMin)));
+          ry = Math.max(0.2, Math.min(0.8, (yMax - 0) / (yMax - yMin)));
+        } else {
+          rx = 0.5;
+          ry = 0.5;
+        }
+      }
+      const xc = xMin + rx * (xMax - xMin);
+      const yc = yMax - ry * (yMax - yMin);
+      const nx = Math.min(1e7, Math.max(1e-7, (xMax - xMin) * factor));
+      const ny = Math.min(1e7, Math.max(1e-7, (yMax - yMin) * factor));
+      this.view = {
+        xMin: xc - rx * nx,
+        xMax: xc + (1 - rx) * nx,
+        yMin: yc - (1 - ry) * ny,
+        yMax: yc + ry * ny
+      };
+      this.render();
+    }
+
+    resetView() {
+      this.view = { ...this.defaultView };
       this.render();
     }
 
     _autoFrame() {
       if (!this.parsedEq) {
         this.view = { xMin: -6, xMax: 6, yMin: -6, yMax: 6 };
+        this.defaultView = { ...this.view };
         return;
       }
 
@@ -178,6 +261,7 @@
       }
 
       this.view = { xMin, xMax, yMin, yMax };
+      this.defaultView = { ...this.view };
     }
 
     _xToPx(x) {
@@ -212,10 +296,9 @@
 
     _drawGrid(ctx, w, h, theme) {
       const { xMin, xMax, yMin, yMax } = this.view;
-      const xStep = niceStep(xMax - xMin, Math.max(5, Math.floor(w / 80)));
-      const yStep = niceStep(yMax - yMin, Math.max(4, Math.floor(h / 60)));
+      const xStep = niceStep(xMax - xMin, Math.max(5, Math.floor(w / 82)));
+      const yStep = niceStep(yMax - yMin, Math.max(4, Math.floor(h / 62)));
 
-      // Major grid
       ctx.strokeStyle = theme.gridMajor;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -233,11 +316,10 @@
       }
       ctx.stroke();
 
-      // Principal axes
       const zeroY = this._yToPx(0);
       const zeroX = this._xToPx(0);
       ctx.strokeStyle = theme.axis;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       if (zeroY >= 0 && zeroY <= h) {
         ctx.beginPath();
         ctx.moveTo(0, Math.round(zeroY) + 0.5);
@@ -251,7 +333,6 @@
         ctx.stroke();
       }
 
-      // Tick labels
       ctx.fillStyle = theme.text;
       ctx.font = '10.5px "JetBrains Mono", Consolas, monospace';
 
@@ -261,7 +342,7 @@
       for (let x = xStart; x <= xMax; x += xStep) {
         if (Math.abs(x) < xStep * 1e-4 && zeroX >= 0 && zeroX <= w) continue;
         const px = this._xToPx(x);
-        if (px < 20 || px > w - 20) continue;
+        if (px < 22 || px > w - 22) continue;
         ctx.fillText(fmtTick(x), px, xLblY);
       }
 
@@ -274,15 +355,23 @@
         if (py < 12 || py > h - 12) continue;
         ctx.fillText(fmtTick(y), zeroX > w - 50 ? w - 6 : yLblX, py);
       }
+
+      ctx.font = '600 10.5px "Inter", system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('x', w - 8, Math.min(h - 6, Math.max(18, zeroY - 5)));
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('f(x)', Math.max(8, Math.min(w - 30, zeroX + 8)), 8);
     }
 
     _drawCurve(ctx, w, h, theme) {
       const { xMin, xMax, yMin, yMax } = this.view;
       const ySpan = yMax - yMin;
-      const steps = Math.min(900, Math.max(420, Math.floor(w * 1.5)));
+      const steps = Math.min(960, Math.max(460, Math.floor(w * 1.6)));
 
       ctx.strokeStyle = theme.curve;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -330,20 +419,19 @@
         const isActive = idx === this.activeIndex;
         if (isActive) {
           ctx.beginPath();
-          ctx.arc(px, zeroY, 10, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(15, 118, 110, 0.22)';
+          ctx.arc(px, zeroY, 9.5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(13, 148, 136, 0.2)';
           ctx.fill();
         }
 
         ctx.beginPath();
-        ctx.arc(px, zeroY, isActive ? 5.5 : 4.5, 0, Math.PI * 2);
+        ctx.arc(px, zeroY, isActive ? 5 : 4.2, 0, Math.PI * 2);
         ctx.fillStyle = theme.root;
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = theme.bg;
         ctx.stroke();
 
-        // Root pill label
         const label = `x ≈ ${fmtCoord(sol.root)}`;
         ctx.font = '600 10.5px "JetBrains Mono", Consolas, monospace';
         const tw = ctx.measureText(label).width;

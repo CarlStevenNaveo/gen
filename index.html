@@ -3,136 +3,174 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CE351 — Linear &amp; Nonlinear Equation Solver</title>
+  <title>CE351 Numerical Solver — Linear &amp; Nonlinear Equations</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
-  <header class="hero">
-    <div class="container hero-inner">
-      <div class="hero-brand">
-        <div class="hero-icon" aria-hidden="true">f(x)</div>
-        <div>
-          <p class="course-tag">Cebu Institute of Technology – University · CE351 Numerical Solutions for CE</p>
-          <h1>Linear &amp; Nonlinear Equation Solver</h1>
-          <p class="hero-sub">
-            Solve linear and nonlinear equations in <code>x</code> with visual graphing, approximate root verification, and step-by-step iterations.
-          </p>
+  <!-- Minimal Architectural Top Bar -->
+  <header class="topbar">
+    <div class="topbar-accent" aria-hidden="true"></div>
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19h16" />
+            <path d="M4 15c3 0 4-10 8-10s5 10 8 10" />
+            <circle cx="12" cy="19" r="2" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1>Numerical Equation Solver</h1>
+            <span class="course-pill">CE351</span>
+          </div>
+          <p class="brand-meta">Cebu Institute of Technology – University · Numerical Solutions for Civil Engineering</p>
         </div>
       </div>
-      <button type="button" id="theme-toggle" class="theme-btn" aria-label="Toggle dark mode" title="Toggle light/dark theme">
-        <span id="theme-icon" aria-hidden="true">🌙</span>
-        <span id="theme-label">Dark</span>
-      </button>
+
+      <div class="topbar-actions">
+        <a href="#methodology" class="topbar-link">Methodology</a>
+        <button type="button" id="theme-toggle" class="icon-toggle" aria-label="Toggle color theme" title="Switch light or dark theme">
+          <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="container main">
-    <!-- 1. EQUATION INPUT & METHOD -->
-    <section class="card input-card" aria-labelledby="input-heading">
-      <div class="section-head">
+    <!-- EQUATION WORKBENCH -->
+    <section class="panel workbench" aria-labelledby="workbench-heading">
+      <div class="panel-header">
         <div>
-          <h2 id="input-heading">1. Equation Input</h2>
-          <p class="hint">
-            Type any linear or nonlinear equation in <code>x</code> (e.g. <code>2x + 5 = 11</code>, <code>x^3 - 4x - 9 = 0</code>, or <code>cos(x) = x</code>).
-          </p>
+          <div class="eyebrow">Equation Input</div>
+          <h2 id="workbench-heading">Linear &amp; Nonlinear Root Finder</h2>
         </div>
-        <!-- 2-Method Segmented Switch -->
-        <div class="method-switch" role="radiogroup" aria-label="Numerical Method">
-          <button type="button" class="method-pill active" data-method="newton-raphson" role="radio" aria-checked="true">
+
+        <div class="segmented" role="radiogroup" aria-label="Select numerical method">
+          <button type="button" class="seg-btn active" data-method="newton-raphson" role="radio" aria-checked="true">
             Newton-Raphson
           </button>
-          <button type="button" class="method-pill" data-method="bisection" role="radio" aria-checked="false">
+          <button type="button" class="seg-btn" data-method="bisection" role="radio" aria-checked="false">
             Bisection
           </button>
         </div>
       </div>
 
       <form id="solver-form" novalidate>
-        <div class="input-row">
-          <label for="equation-input" class="sr-only">Equation in x</label>
-          <div class="input-box">
-            <span class="input-tag" aria-hidden="true">Eq</span>
+        <div class="command-bar">
+          <label for="equation-input" class="sr-only">Enter equation in x</label>
+          <div class="command-input-wrap">
+            <span class="command-prefix" aria-hidden="true">f(x)</span>
             <input
               id="equation-input"
               type="text"
               value="x^3 - 4x - 9 = 0"
-              placeholder="Enter equation in x (e.g., x^3 - 4x - 9 = 0)"
+              placeholder="Enter linear or nonlinear equation (e.g., 2x + 5 = 11 or x^3 - 4x - 9 = 0)"
               autocomplete="off"
               spellcheck="false"
               required
             />
-            <button type="button" id="clear-btn" class="clear-btn" title="Clear input" aria-label="Clear input">×</button>
+            <button type="button" id="clear-btn" class="clear-btn" title="Clear equation" aria-label="Clear equation">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
           </div>
           <button type="submit" id="solve-btn" class="btn-primary">
-            Solve for x
+            <span>Compute Root</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 5l7 7-7 7" />
+            </svg>
           </button>
         </div>
 
-        <!-- Math Symbol Toolbar -->
-        <div class="keypad-row" aria-label="Insert math symbols">
-          <span class="row-label">Symbols:</span>
-          <div class="keypad-btns" id="math-keypad">
-            <button type="button" class="key-btn" data-insert="^2">x²</button>
-            <button type="button" class="key-btn" data-insert="^3">x³</button>
-            <button type="button" class="key-btn" data-insert="^">^</button>
-            <button type="button" class="key-btn" data-insert="sqrt()">√( )</button>
-            <button type="button" class="key-btn" data-insert="sin()">sin( )</button>
-            <button type="button" class="key-btn" data-insert="cos()">cos( )</button>
-            <button type="button" class="key-btn" data-insert="e^x">eˣ</button>
-            <button type="button" class="key-btn" data-insert="ln()">ln( )</button>
-            <button type="button" class="key-btn" data-insert="pi">π</button>
+        <!-- Symbol Insertion Toolbar -->
+        <div class="toolbar-row">
+          <span class="toolbar-label">Insert</span>
+          <div class="keypad" id="math-keypad" aria-label="Mathematical symbol buttons">
+            <button type="button" class="key" data-insert="^2">x²</button>
+            <button type="button" class="key" data-insert="^3">x³</button>
+            <button type="button" class="key" data-insert="^">^</button>
+            <button type="button" class="key" data-insert="sqrt()">√( )</button>
+            <button type="button" class="key" data-insert="sin()">sin( )</button>
+            <button type="button" class="key" data-insert="cos()">cos( )</button>
+            <button type="button" class="key" data-insert="e^x">eˣ</button>
+            <button type="button" class="key" data-insert="ln()">ln( )</button>
+            <button type="button" class="key" data-insert="pi">π</button>
           </div>
         </div>
 
-        <!-- Live Parsed Preview -->
-        <div id="live-preview" class="preview-bar" aria-live="polite">
-          <div class="preview-left">
-            <span id="preview-fx">f(x) = x^3 - 4x - 9 = 0</span>
-            <span class="preview-sep" aria-hidden="true">·</span>
-            <span id="preview-dfx">f′(x) = 3x^2 - 4</span>
+        <!-- Parsed Mathematical Form Strip -->
+        <div id="live-preview" class="parsed-strip" aria-live="polite">
+          <div class="parsed-items">
+            <div class="parsed-pair">
+              <span class="parsed-key">Standard Form</span>
+              <code id="preview-fx">f(x) = x^3 - 4x - 9 = 0</code>
+            </div>
+            <div class="parsed-divider" aria-hidden="true"></div>
+            <div class="parsed-pair">
+              <span class="parsed-key">Derivative</span>
+              <code id="preview-dfx">f′(x) = 3x^2 - 4</code>
+            </div>
           </div>
-          <span id="eq-type-badge" class="badge badge-primary">Cubic (Degree 3)</span>
+          <span id="eq-type-badge" class="pill pill-neutral">Cubic (Degree 3)</span>
         </div>
 
-        <!-- Quick Examples -->
-        <div class="examples-row">
-          <span class="row-label">Examples:</span>
-          <div class="examples-list">
-            <button type="button" class="example-btn" data-eq="2x + 5 = 11">Linear: 2x + 5 = 11</button>
-            <button type="button" class="example-btn" data-eq="x^2 - 5x + 6 = 0">Quadratic: x² − 5x + 6 = 0</button>
-            <button type="button" class="example-btn active" data-eq="x^3 - 4x - 9 = 0">Cubic: x³ − 4x − 9 = 0</button>
-            <button type="button" class="example-btn" data-eq="cos(x) = x">Trig: cos(x) = x</button>
-            <button type="button" class="example-btn" data-eq="e^x - 4x = 0">Exp: e^x − 4x = 0</button>
+        <!-- Preset Equations -->
+        <div class="toolbar-row presets-row">
+          <span class="toolbar-label">Presets</span>
+          <div class="presets-list">
+            <button type="button" class="preset" data-eq="2x + 5 = 11">2x + 5 = 11</button>
+            <button type="button" class="preset" data-eq="x^2 - 5x + 6 = 0">x² − 5x + 6 = 0</button>
+            <button type="button" class="preset active" data-eq="x^3 - 4x - 9 = 0">x³ − 4x − 9 = 0</button>
+            <button type="button" class="preset" data-eq="cos(x) = x">cos(x) = x</button>
+            <button type="button" class="preset" data-eq="e^x - 4x = 0">eˣ − 4x = 0</button>
           </div>
         </div>
 
-        <!-- Optional Settings -->
-        <details class="options-drawer">
-          <summary>Optional Settings (Custom Initial Guess / Bracket &amp; Tolerance)</summary>
-          <div class="options-grid">
+        <!-- Solver Parameters (Clean Expandable Section) -->
+        <details class="settings-drawer">
+          <summary>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+              <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" />
+              <line x1="17" y1="16" x2="23" y2="16" />
+            </svg>
+            <span>Solver Parameters (Initial Guess / Bracket &amp; Tolerance)</span>
+          </summary>
+          <div class="settings-grid">
             <label class="field" id="field-x0">
-              <span>Initial Guess (x₀) <small>(leave blank for Auto)</small></span>
-              <input id="x0-input" type="number" step="any" placeholder="Auto" />
+              <span>Initial Guess x₀ <small>Optional — Auto when blank</small></span>
+              <input id="x0-input" type="number" step="any" placeholder="Automatic" />
             </label>
             <label class="field hidden" id="field-a">
-              <span>Lower Bound (a) <small>(leave blank for Auto)</small></span>
-              <input id="a-input" type="number" step="any" placeholder="Auto" />
+              <span>Lower Bound a <small>Optional — Auto when blank</small></span>
+              <input id="a-input" type="number" step="any" placeholder="Automatic" />
             </label>
             <label class="field hidden" id="field-b">
-              <span>Upper Bound (b) <small>(leave blank for Auto)</small></span>
-              <input id="b-input" type="number" step="any" placeholder="Auto" />
+              <span>Upper Bound b <small>Optional — Auto when blank</small></span>
+              <input id="b-input" type="number" step="any" placeholder="Automatic" />
             </label>
             <label class="field">
-              <span>Tolerance (ε)</span>
+              <span>Convergence Tolerance (ε)</span>
               <select id="tol-select">
-                <option value="1e-4">0.0001 (10⁻⁴)</option>
-                <option value="1e-6" selected>0.000001 (10⁻⁶)</option>
+                <option value="1e-4">10⁻⁴ (0.0001)</option>
+                <option value="1e-6" selected>10⁻⁶ (0.000001)</option>
                 <option value="1e-8">10⁻⁸</option>
               </select>
             </label>
@@ -140,56 +178,82 @@
         </details>
       </form>
 
-      <div id="error-box" class="error-box hidden" role="alert"></div>
+      <div id="error-box" class="alert-error hidden" role="alert"></div>
     </section>
 
-    <!-- 2. SOLUTION DISPLAY -->
-    <section class="card solution-card" id="solution-card" aria-labelledby="solution-heading">
-      <div class="section-head">
-        <div class="title-with-badge">
-          <h2 id="solution-heading">2. Computed Solution</h2>
-          <span id="status-badge" class="badge badge-success">Converged</span>
+    <!-- COMPUTED SOLUTION SUMMARY -->
+    <section class="panel solution-panel" id="solution-card" aria-labelledby="solution-heading">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Computed Solution</div>
+          <div class="heading-inline">
+            <h2 id="solution-heading">Approximate Root(s)</h2>
+            <span id="status-badge" class="pill pill-success">Converged</span>
+          </div>
         </div>
-        <button type="button" id="copy-btn" class="btn-ghost">Copy Answer</button>
+
+        <button type="button" id="copy-btn" class="btn-secondary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          <span id="copy-label">Copy Result</span>
+        </button>
       </div>
 
-      <div id="roots-container" class="roots-grid"></div>
-      <p id="solution-note" class="solution-note"></p>
+      <div id="roots-container" class="roots-row"></div>
+      <div id="metrics-bar" class="metrics-bar"></div>
+      <p id="solution-note" class="solution-caption"></p>
     </section>
 
-    <!-- 3. GRAPH + STEP-BY-STEP TABLE -->
-    <section class="workspace-grid" aria-label="Visual plot and numerical iterations">
-      <!-- Function Graph -->
-      <div class="card graph-card">
-        <div class="section-head compact">
+    <!-- GRAPH & CONVERGENCE TABLE -->
+    <section class="analysis-grid" aria-label="Graphical plot and iteration table">
+      <div class="panel graph-panel">
+        <div class="panel-header compact">
           <div>
-            <h2>Function Graph</h2>
-            <p class="mini-sub">Hover over the curve to inspect <code>(x, f(x))</code></p>
+            <div class="eyebrow">Graphical Analysis</div>
+            <h2>Function Plot</h2>
           </div>
-          <div class="graph-legend">
-            <span class="legend-item"><span class="dot dot-curve"></span>f(x)</span>
-            <span class="legend-item"><span class="dot dot-root"></span>Root</span>
+          <div class="graph-tools">
+            <button type="button" id="zoom-in-btn" class="tool-btn" title="Zoom in" aria-label="Zoom in">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+            <button type="button" id="zoom-out-btn" class="tool-btn" title="Zoom out" aria-label="Zoom out">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M5 12h14" />
+              </svg>
+            </button>
+            <button type="button" id="reset-view-btn" class="tool-btn tool-text" title="Reset plot view">Reset</button>
           </div>
         </div>
+
+        <div class="plot-meta">
+          <span class="legend-item"><span class="line-swatch"></span>y = f(x)</span>
+          <span class="legend-item"><span class="dot-swatch"></span>Computed Root</span>
+          <span class="plot-hint">Hover to inspect · Drag to pan</span>
+        </div>
+
         <div class="canvas-wrap">
-          <canvas id="equation-canvas" aria-label="Plot of y equals f of x with marked roots"></canvas>
+          <canvas id="equation-canvas" aria-label="Coordinate plot of y equals f of x with marked root locations"></canvas>
           <div id="hover-readout" class="hover-readout" aria-hidden="true"></div>
         </div>
       </div>
 
-      <!-- Iteration Steps -->
-      <div class="card steps-card">
-        <div class="section-head compact">
+      <div class="panel table-panel">
+        <div class="panel-header compact">
           <div>
-            <h2>3. Iteration Steps</h2>
-            <p id="steps-meta" class="mini-sub">Newton-Raphson Method</p>
+            <div class="eyebrow">Numerical Convergence</div>
+            <h2>Iteration Table</h2>
           </div>
+          <span id="steps-meta" class="meta-chip">5 iterations</span>
         </div>
 
-        <div id="root-selector" class="root-selector hidden"></div>
+        <div id="root-selector" class="root-tabs hidden"></div>
 
         <div class="table-wrap">
-          <table class="iter-table">
+          <table class="data-table">
             <thead id="iteration-thead"></thead>
             <tbody id="iteration-tbody"></tbody>
           </table>
@@ -197,33 +261,37 @@
       </div>
     </section>
 
-    <!-- 4. EDUCATIONAL METHOD EXPLANATION -->
-    <section class="card guide-card" aria-labelledby="guide-heading">
-      <div class="section-head compact">
-        <h2 id="guide-heading">How <span id="guide-name">Newton-Raphson Method</span> Works</h2>
-        <span id="guide-tag" class="badge badge-gold">Open Method</span>
+    <!-- METHODOLOGY REFERENCE -->
+    <section class="panel method-panel" id="methodology" aria-labelledby="guide-heading">
+      <div class="panel-header compact">
+        <div>
+          <div class="eyebrow">Methodology</div>
+          <h2 id="guide-heading">How <span id="guide-name">Newton-Raphson Method</span> Works</h2>
+        </div>
+        <span id="guide-tag" class="pill pill-accent">Open Method</span>
       </div>
 
-      <div class="guide-grid">
-        <div class="formula-card">
-          <span class="formula-label">Core Formula</span>
-          <div id="guide-formula" class="formula-math">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</div>
-          <p id="guide-summary" class="formula-desc"></p>
+      <div class="method-layout">
+        <div class="formula-block">
+          <div class="formula-eyebrow">Recurrence Relation</div>
+          <div id="guide-formula" class="formula-expr">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</div>
+          <p id="guide-summary" class="formula-summary"></p>
         </div>
-        <ol id="guide-steps" class="guide-list"></ol>
+        <ol id="guide-steps" class="step-list"></ol>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="container">
-      CE351 – Numerical Solutions for CE · Final Project · Cebu Institute of Technology – University
+    <div class="container footer-inner">
+      <span>CE351 – Numerical Solutions for Civil Engineering</span>
+      <span>Cebu Institute of Technology – University</span>
     </div>
   </footer>
 
-  <script src="mathParser.js?v=2"></script>
-  <script src="numericalMethods.js?v=2"></script>
-  <script src="graph.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="mathParser.js?v=4"></script>
+  <script src="numericalMethods.js?v=4"></script>
+  <script src="graph.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

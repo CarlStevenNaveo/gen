@@ -1,7 +1,7 @@
 /**
- * CE351 Numerical Solutions for CE — Modern Equation Solver Controller
- * Supports Newton-Raphson & Bisection, math symbol keypad, live preview,
- * theme-aware graph plotting, and Dark/Light mode.
+ * CE351 Numerical Equation Solver — Application Controller
+ * Connects equation workbench, Newton-Raphson & Bisection solvers,
+ * verification metrics strip, interactive function plot, and convergence table.
  */
 (function () {
   'use strict';
@@ -17,15 +17,16 @@
 
   const dom = {
     themeToggle: document.getElementById('theme-toggle'),
-    themeIcon: document.getElementById('theme-icon'),
+    iconMoon: document.getElementById('icon-moon'),
+    iconSun: document.getElementById('icon-sun'),
     themeLabel: document.getElementById('theme-label'),
 
     form: document.getElementById('solver-form'),
     eqInput: document.getElementById('equation-input'),
     clearBtn: document.getElementById('clear-btn'),
     keypad: document.getElementById('math-keypad'),
-    methodPills: Array.from(document.querySelectorAll('.method-pill')),
-    exampleBtns: Array.from(document.querySelectorAll('.example-btn')),
+    segBtns: Array.from(document.querySelectorAll('.seg-btn')),
+    presetBtns: Array.from(document.querySelectorAll('.preset')),
 
     livePreview: document.getElementById('live-preview'),
     previewFx: document.getElementById('preview-fx'),
@@ -43,11 +44,16 @@
 
     statusBadge: document.getElementById('status-badge'),
     copyBtn: document.getElementById('copy-btn'),
+    copyLabel: document.getElementById('copy-label'),
     rootsContainer: document.getElementById('roots-container'),
+    metricsBar: document.getElementById('metrics-bar'),
     solutionNote: document.getElementById('solution-note'),
 
     canvas: document.getElementById('equation-canvas'),
     hoverReadout: document.getElementById('hover-readout'),
+    zoomInBtn: document.getElementById('zoom-in-btn'),
+    zoomOutBtn: document.getElementById('zoom-out-btn'),
+    resetViewBtn: document.getElementById('reset-view-btn'),
 
     stepsMeta: document.getElementById('steps-meta'),
     rootSelector: document.getElementById('root-selector'),
@@ -89,11 +95,13 @@
     return Number(val.toFixed(6)).toString();
   }
 
-  // Theme handling
+  // Theme management
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    dom.themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
-    dom.themeLabel.textContent = theme === 'dark' ? 'Light' : 'Dark';
+    const isDark = theme === 'dark';
+    dom.iconMoon.classList.toggle('hidden', isDark);
+    dom.iconSun.classList.toggle('hidden', !isDark);
+    dom.themeLabel.textContent = isDark ? 'Light' : 'Dark';
     try {
       localStorage.setItem('ce351-theme', theme);
     } catch (_) {}
@@ -101,26 +109,23 @@
   }
 
   dom.themeToggle.addEventListener('click', () => {
-    const curr = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    applyTheme(curr === 'dark' ? 'light' : 'dark');
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    applyTheme(isDark ? 'light' : 'dark');
   });
 
   try {
-    const savedTheme = localStorage.getItem('ce351-theme');
-    if (savedTheme === 'dark') applyTheme('dark');
+    if (localStorage.getItem('ce351-theme') === 'dark') applyTheme('dark');
   } catch (_) {}
 
-  // Insert symbol from keypad at current cursor position
+  // Keypad symbol insertion
   function insertSymbol(snippet) {
     const input = dom.eqInput;
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
-    const before = input.value.slice(0, start);
-    const after = input.value.slice(end);
-    input.value = before + snippet + after;
-    const cursorPos = snippet.endsWith('()') ? start + snippet.length - 1 : start + snippet.length;
+    input.value = input.value.slice(0, start) + snippet + input.value.slice(end);
+    const pos = snippet.endsWith('()') ? start + snippet.length - 1 : start + snippet.length;
     input.focus();
-    input.setSelectionRange(cursorPos, cursorPos);
+    input.setSelectionRange(pos, pos);
     updateLivePreview();
   }
 
@@ -130,8 +135,8 @@
       dom.livePreview.classList.remove('is-error');
       dom.previewFx.textContent = 'f(x) = ... = 0';
       dom.previewDfx.textContent = 'f′(x) = ...';
-      dom.eqTypeBadge.textContent = 'Ready';
-      dom.eqTypeBadge.className = 'badge badge-primary';
+      dom.eqTypeBadge.textContent = 'Awaiting Input';
+      dom.eqTypeBadge.className = 'pill pill-neutral';
       return null;
     }
     try {
@@ -141,15 +146,15 @@
       dom.previewDfx.textContent = `f′(x) = ${parsed.dfString}`;
       dom.eqTypeBadge.textContent = parsed.classification.label;
       dom.eqTypeBadge.className = parsed.classification.isLinear
-        ? 'badge badge-success'
-        : 'badge badge-primary';
+        ? 'pill pill-success'
+        : 'pill pill-neutral';
       return parsed;
     } catch (err) {
       dom.livePreview.classList.add('is-error');
       dom.previewFx.textContent = err.message;
-      dom.previewDfx.textContent = '';
-      dom.eqTypeBadge.textContent = 'Syntax Issue';
-      dom.eqTypeBadge.className = 'badge badge-danger';
+      dom.previewDfx.textContent = '—';
+      dom.eqTypeBadge.textContent = 'Syntax Error';
+      dom.eqTypeBadge.className = 'pill pill-error';
       return null;
     }
   }
@@ -167,12 +172,59 @@
       dom.guideFormula.textContent = info.formula;
       dom.guideSummary.textContent = info.summary;
       dom.guideSteps.textContent = '';
-      info.steps.forEach((s) => {
+      info.steps.forEach((stepText) => {
         const li = document.createElement('li');
-        li.textContent = s;
+        li.textContent = stepText;
         dom.guideSteps.appendChild(li);
       });
     }
+  }
+
+  function renderMetrics(parsed, activeSol) {
+    dom.metricsBar.textContent = '';
+    if (!activeSol) {
+      dom.metricsBar.classList.add('hidden');
+      return;
+    }
+    dom.metricsBar.classList.remove('hidden');
+
+    const residual = parsed.f(activeSol.root);
+    const usedInfo = NumericalMethods.METHOD_INFO[activeSol.method];
+    const items = [
+      { k: 'Residual f(x)', v: fmtSci(residual) },
+      parsed.classification.isLinear
+        ? { k: 'Exact Analytical Check', v: `x = ${fmtRoot(parsed.classification.exactRoot)}` }
+        : parsed.hasEquals && parsed.lhsFn && parsed.rhsFn
+          ? { k: 'Verification (LHS = RHS)', v: `${fmtRoot(parsed.lhsFn(activeSol.root))} = ${fmtRoot(parsed.rhsFn(activeSol.root))}` }
+          : { k: 'Convergence Tolerance', v: `ε = ${dom.tolSelect.value}` },
+      { k: 'Iterations', v: `${activeSol.iterations.length} step${activeSol.iterations.length === 1 ? '' : 's'}` },
+      { k: 'Method Applied', v: usedInfo ? usedInfo.shortName : activeSol.method }
+    ];
+
+    items.forEach((item) => {
+      const cell = document.createElement('div');
+      cell.className = 'metric-cell';
+      const k = document.createElement('div');
+      k.className = 'metric-k';
+      k.textContent = item.k;
+      const v = document.createElement('div');
+      v.className = 'metric-v';
+      v.textContent = item.v;
+      cell.appendChild(k);
+      cell.appendChild(v);
+      dom.metricsBar.appendChild(cell);
+    });
+  }
+
+  function renderEmptyTable() {
+    dom.stepsMeta.textContent = '0 iterations';
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'empty-cell';
+    td.textContent = 'No iteration steps to display for this equation.';
+    tr.appendChild(td);
+    dom.tbody.appendChild(tr);
   }
 
   function renderSolutionAndTable() {
@@ -188,9 +240,10 @@
     const solutions = out.solutions || [];
 
     if (out.status === 'error' && solutions.length === 0) {
-      dom.statusBadge.textContent = 'Check Inputs';
-      dom.statusBadge.className = 'badge badge-danger';
-      dom.solutionNote.textContent = 'Tip: Leave Optional Settings blank to use automatic root detection.';
+      dom.statusBadge.textContent = 'Input Required';
+      dom.statusBadge.className = 'pill pill-error';
+      dom.solutionNote.textContent = 'Leave Solver Parameters blank to let the engine choose starting values automatically.';
+      renderMetrics(parsed, null);
       renderEmptyTable();
       graph.setData(parsed, [], 0);
       return;
@@ -198,67 +251,69 @@
 
     if (out.status === 'identity' || out.status === 'contradiction' || out.status === 'none') {
       dom.statusBadge.textContent = out.status === 'identity' ? 'All Real x' : 'No Real Roots';
-      dom.statusBadge.className = 'badge badge-gold';
+      dom.statusBadge.className = 'pill pill-warn';
       dom.solutionNote.textContent = out.message;
+      renderMetrics(parsed, null);
       renderEmptyTable();
       graph.setData(parsed, [], 0);
       return;
     }
 
     dom.statusBadge.textContent = parsed.classification.isLinear
-      ? 'Exact Linear Match'
+      ? 'Exact Match'
       : solutions.length > 1
-        ? `${solutions.length} Real Roots Found`
+        ? `${solutions.length} Real Roots`
         : 'Converged';
-    dom.statusBadge.className = 'badge badge-success';
+    dom.statusBadge.className = 'pill pill-success';
 
     solutions.forEach((sol, idx) => {
-      const box = document.createElement('div');
-      box.className = `root-box${idx === state.activeRootIndex ? ' active' : ''}`;
-      box.setAttribute('role', 'button');
-      box.tabIndex = 0;
+      const card = document.createElement('div');
+      card.className = `root-card${idx === state.activeRootIndex ? ' active' : ''}`;
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
 
-      const lbl = document.createElement('div');
-      lbl.className = 'root-label';
+      const head = document.createElement('div');
+      head.className = 'root-card-head';
+      const dot = document.createElement('span');
+      dot.className = 'status-dot';
+      const lbl = document.createElement('span');
       lbl.textContent = solutions.length > 1 ? `Root x${idx + 1}` : 'Approximate Root';
+      head.appendChild(dot);
+      head.appendChild(lbl);
 
       const val = document.createElement('div');
-      val.className = 'root-value';
+      val.className = 'root-card-val';
       val.textContent = `x ≈ ${fmtRoot(sol.root)}`;
 
-      const chk = document.createElement('div');
-      chk.className = 'root-check';
-      chk.textContent = `Check: f(x) = ${fmtSci(parsed.f(sol.root))} · ${sol.iterations.length} step${sol.iterations.length === 1 ? '' : 's'}`;
+      card.appendChild(head);
+      card.appendChild(val);
 
-      box.appendChild(lbl);
-      box.appendChild(val);
-      box.appendChild(chk);
-
-      const selectRoot = () => {
+      const pick = () => {
         state.activeRootIndex = idx;
         renderSolutionAndTable();
       };
-      box.addEventListener('click', selectRoot);
-      box.addEventListener('keydown', (e) => {
+      card.addEventListener('click', pick);
+      card.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          selectRoot();
+          pick();
         }
       });
 
-      dom.rootsContainer.appendChild(box);
+      dom.rootsContainer.appendChild(card);
     });
 
     const activeSol = solutions[state.activeRootIndex] || solutions[0];
-    if (parsed.classification.isLinear) {
-      dom.solutionNote.textContent = `Linear equation solved cleanly (exact analytical check: x = ${fmtRoot(parsed.classification.exactRoot)}).`;
-    } else if (activeSol && activeSol.fallbackNote) {
+    renderMetrics(parsed, activeSol);
+
+    if (activeSol && activeSol.fallbackNote) {
       dom.solutionNote.textContent = activeSol.fallbackNote;
+    } else if (parsed.classification.isLinear) {
+      dom.solutionNote.textContent = `Solved linearly with verified exact root x = ${fmtRoot(parsed.classification.exactRoot)}.`;
     } else {
       dom.solutionNote.textContent = out.message;
     }
 
-    // Root selector tabs for table when multiple roots exist
     if (solutions.length > 1) {
       dom.rootSelector.classList.remove('hidden');
       solutions.forEach((sol, idx) => {
@@ -276,19 +331,18 @@
       dom.rootSelector.classList.add('hidden');
     }
 
-    // Table headers & rows
     if (!activeSol || !activeSol.iterations.length) {
       renderEmptyTable();
     } else {
       const p = activeSol.initialParams || {};
       const isBisect = activeSol.method === 'bisection';
       dom.stepsMeta.textContent = isBisect
-        ? `Bisection · Bracket [${fmtRoot(p.a)}, ${fmtRoot(p.b)}] · ${activeSol.iterations.length} iterations`
-        : `Newton-Raphson · Initial guess x₀ = ${fmtRoot(p.x0)} · ${activeSol.iterations.length} iteration${activeSol.iterations.length === 1 ? '' : 's'}`;
+        ? `[${fmtRoot(p.a)}, ${fmtRoot(p.b)}] · ${activeSol.iterations.length} steps`
+        : `x₀ = ${fmtRoot(p.x0)} · ${activeSol.iterations.length} step${activeSol.iterations.length === 1 ? '' : 's'}`;
 
       const cols = isBisect
-        ? ['Iter', 'a', 'b', 'Midpoint c', 'f(c)', 'Error (%)']
-        : ['Iter', 'xₙ', 'f(xₙ)', 'f′(xₙ)', 'xₙ₊₁', 'Error (%)'];
+        ? ['n', 'a', 'b', 'c', 'f(c)', '|εₐ| (%)']
+        : ['n', 'xₙ', 'f(xₙ)', 'f′(xₙ)', 'xₙ₊₁', '|εₐ| (%)'];
 
       const htr = document.createElement('tr');
       cols.forEach((c) => {
@@ -327,17 +381,6 @@
     }
 
     graph.setData(parsed, solutions, state.activeRootIndex);
-  }
-
-  function renderEmptyTable() {
-    dom.stepsMeta.textContent = '';
-    const tr = document.createElement('tr');
-    const td = document.createElement('td');
-    td.colSpan = 6;
-    td.className = 'empty-cell';
-    td.textContent = 'No iteration steps to display for this equation.';
-    tr.appendChild(td);
-    dom.tbody.appendChild(tr);
   }
 
   function solve() {
@@ -396,7 +439,7 @@
     renderSolutionAndTable();
   }
 
-  // Event bindings
+  // Event wiring
   dom.form.addEventListener('submit', (e) => {
     e.preventDefault();
     solve();
@@ -405,46 +448,50 @@
   dom.eqInput.addEventListener('input', () => {
     updateLivePreview();
     const v = dom.eqInput.value.trim();
-    dom.exampleBtns.forEach((b) => b.classList.toggle('active', b.dataset.eq === v));
+    dom.presetBtns.forEach((b) => b.classList.toggle('active', b.dataset.eq === v));
   });
 
   dom.clearBtn.addEventListener('click', () => {
     dom.eqInput.value = '';
     dom.eqInput.focus();
     updateLivePreview();
-    dom.exampleBtns.forEach((b) => b.classList.remove('active'));
+    dom.presetBtns.forEach((b) => b.classList.remove('active'));
   });
 
   dom.keypad.addEventListener('click', (e) => {
-    const btn = e.target.closest('.key-btn');
+    const btn = e.target.closest('.key');
     if (btn) insertSymbol(btn.dataset.insert);
   });
 
-  dom.methodPills.forEach((pill) => {
-    pill.addEventListener('click', () => {
-      state.method = pill.dataset.method;
-      dom.methodPills.forEach((p) => {
-        const active = p === pill;
-        p.classList.toggle('active', active);
-        p.setAttribute('aria-checked', active ? 'true' : 'false');
+  dom.segBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.method = btn.dataset.method;
+      dom.segBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-checked', active ? 'true' : 'false');
       });
       updateMethodUI();
       solve();
     });
   });
 
-  dom.exampleBtns.forEach((btn) => {
+  dom.presetBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       dom.eqInput.value = btn.dataset.eq;
       dom.x0Input.value = '';
       dom.aInput.value = '';
       dom.bInput.value = '';
-      dom.exampleBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      dom.presetBtns.forEach((b) => b.classList.toggle('active', b === btn));
       solve();
     });
   });
 
   dom.tolSelect.addEventListener('change', solve);
+
+  dom.zoomInBtn.addEventListener('click', () => graph.zoomAt(0.75));
+  dom.zoomOutBtn.addEventListener('click', () => graph.zoomAt(1.33));
+  dom.resetViewBtn.addEventListener('click', () => graph.resetView());
 
   dom.copyBtn.addEventListener('click', () => {
     if (!state.parsed || !state.output) return;
@@ -463,9 +510,9 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(lines.join('\n')).then(() => {
-        dom.copyBtn.textContent = 'Copied!';
+        dom.copyLabel.textContent = 'Copied';
         setTimeout(() => {
-          dom.copyBtn.textContent = 'Copy Answer';
+          dom.copyLabel.textContent = 'Copy Result';
         }, 1500);
       });
     }
