@@ -225,7 +225,11 @@
   }
 
   function mVar(name) {
-    return mSpan('mvar', name);
+    return mSpan(name === 'f' ? 'mvar-f' : 'mvar', name);
+  }
+
+  function mPrime() {
+    return mSpan('mprime', '′');
   }
 
   function mOp(symbol) {
@@ -246,8 +250,10 @@
     const wrap = document.createElement('span');
     wrap.appendChild(typeof baseNode === 'string' ? document.createTextNode(baseNode) : baseNode);
     const sub = document.createElement('sub');
-    if (typeof subContent === 'string') sub.textContent = subContent;
-    else sub.appendChild(subContent);
+    const items = Array.isArray(subContent) ? subContent : [subContent];
+    items.forEach((item) => {
+      sub.appendChild(typeof item === 'string' ? document.createTextNode(item) : item);
+    });
     wrap.appendChild(sub);
     return wrap;
   }
@@ -502,14 +508,14 @@
     const ol = document.createElement('ol');
     ol.className = 'sol-steps';
 
-    // Step 1: Standard form & method formula with vertical fraction
+    // Step 1: Standard form & method formula with clean textbook subscripts & vertical fraction
     if (isBisect) {
       const fa0 = parsed.f(p.a);
       const fb0 = parsed.f(p.b);
       const step1Math = [
         mDisplay(mVar('f'), '(', mVar('x'), ')', mOp('='), renderAstToMath(parsed.ast), mOp('='), '0'),
         mDisplay(
-          mSup(mVar('c'), '(k)'),
+          mSub(mVar('c'), mVar('n')),
           mOp('='),
           mFrac([mVar('a'), mOp('+'), mVar('b')], '2')
         )
@@ -529,17 +535,18 @@
         )
       );
     } else {
+      const xn = () => mSub(mVar('x'), mVar('n'));
       const step1Math = [
         mDisplay(mVar('f'), '(', mVar('x'), ')', mOp('='), renderAstToMath(parsed.ast), mOp('='), '0'),
-        mDisplay(mVar('f'), '′(', mVar('x'), ')', mOp('='), renderAstToMath(parsed.derivativeAst)),
+        mDisplay(mVar('f'), mPrime(), '(', mVar('x'), ')', mOp('='), renderAstToMath(parsed.derivativeAst)),
         mDisplay(
-          mSup(mVar('x'), '(k+1)'),
+          mSub(mVar('x'), [mVar('n'), '+1']),
           mOp('='),
-          mSup(mVar('x'), '(k)'),
+          xn(),
           mOp('−'),
           mFrac(
-            [mVar('f'), '(', mSup(mVar('x'), '(k)'), ')'],
-            [mVar('f'), '′(', mSup(mVar('x'), '(k)'), ')']
+            [mVar('f'), '(', xn(), ')'],
+            [mVar('f'), mPrime(), '(', xn(), ')']
           )
         )
       ];
@@ -586,7 +593,7 @@
         const sumAB = step.a + step.b;
         const eq = mDisplay(
           mChunk(
-            mSup(mVar('c'), `(${step.iter})`),
+            mSub(mVar('c'), String(step.iter)),
             mOp('='),
             mFrac([mNumNode(step.a, 4), mOp('+'), mNumNode(step.b, 4)], '2')
           ),
@@ -628,14 +635,14 @@
         let eq;
         if (isAlreadyExact) {
           eq = mDisplay(
-            mChunk(mSup(mVar('x'), `(${step.iter})`), mOp('='), mNumNode(step.xNext, 6))
+            mChunk(mSub(mVar('x'), String(step.iter)), mOp('='), mNumNode(step.xNext, 6))
           );
         } else {
           // Grouped into atomic chunks so narrow screens only break cleanly before '=' or '≈'
           const deltaOp = delta < 0 ? '+' : '−';
           eq = mDisplay(
             mChunk(
-              mSup(mVar('x'), `(${step.iter})`),
+              mSub(mVar('x'), String(step.iter)),
               mOp('='),
               mNumNode(step.x, 4),
               mOp('−'),
@@ -653,8 +660,8 @@
 
         const proseRest =
           step.iter === 1
-            ? [' (starting from initial guess ', mInline(mSup(mVar('x'), '(0)'), ' = ', mNumNode(step.x, 4)), '):']
-            : [' (using the newest estimate ', mInline(mSup(mVar('x'), `(${step.iter - 1})`), ' = ', mNumNode(step.x, 6)), '):'];
+            ? [' (starting from initial guess ', mInline(mSub(mVar('x'), '0'), ' = ', mNumNode(step.x, 4)), '):']
+            : [' (using the newest estimate ', mInline(mSub(mVar('x'), String(step.iter - 1)), ' = ', mNumNode(step.x, 6)), '):'];
 
         const subnoteNodes =
           step.relErrorPercent !== null

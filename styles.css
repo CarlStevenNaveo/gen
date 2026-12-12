@@ -1344,21 +1344,32 @@ code {
   font-style: italic;
 }
 
+.mvar-f {
+  font-style: italic;
+  margin-right: 0.1em;
+}
+
+.mprime {
+  font-style: normal;
+  margin-left: 0.02em;
+  margin-right: 0.08em;
+}
+
 .mfn {
   font-style: normal;
 }
 
 .mop {
-  margin: 0 0.28em;
+  margin: 0 0.3em;
 }
 
 .math-expr sup,
 .math-inline sup {
-  font-size: 0.68em;
+  font-size: 0.66em;
   line-height: 0;
   position: relative;
-  top: -0.45em;
-  margin-left: 0.04em;
+  top: -0.38em;
+  margin-left: 0.06em;
 }
 
 .math-expr sub,
@@ -1366,23 +1377,23 @@ code {
   font-size: 0.68em;
   line-height: 0;
   position: relative;
-  bottom: -0.25em;
-  margin-left: 0.04em;
+  bottom: -0.24em;
+  margin-left: 0.05em;
 }
 
-/* True vertical fraction with generous vertical clearance (zero clipped superscripts!) */
+/* True vertical fraction with symmetrical breathing room above & below the bar */
 .mfrac {
   display: inline-flex;
   flex-direction: column;
   align-items: stretch;
   vertical-align: middle;
-  margin: 0 0.24em;
+  margin: 0 0.28em;
   line-height: 1.35;
 }
 
 .mnum {
   width: 100%;
-  padding: 0.42em 0.45em 0.22em;
+  padding: 0.36em 0.55em 0.3em;
   text-align: center;
   display: inline-flex;
   align-items: center;
@@ -1393,7 +1404,7 @@ code {
 .mden {
   width: 100%;
   border-top: 1.5px solid currentColor;
-  padding: 0.34em 0.45em 0.1em;
+  padding: 0.38em 0.55em 0.16em;
   text-align: center;
   display: inline-flex;
   align-items: center;
