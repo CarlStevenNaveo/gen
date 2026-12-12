@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CE351 — Linear &amp; Nonlinear Equation Solver</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="container">
+      <p class="course-tag">Cebu Institute of Technology – University · CE351 Numerical Solutions for CE</p>
+      <h1>Linear &amp; Nonlinear Equation Solver</h1>
+      <p class="subtitle">
+        A simple educational tool for finding approximate root(s) of <code>x</code> using the <strong>Newton-Raphson Method</strong>.
+      </p>
+    </div>
+  </header>
+
+  <main class="container main">
+    <!-- 1. EQUATION INPUT -->
+    <section class="card" aria-labelledby="input-heading">
+      <h2 id="input-heading">1. Equation Input</h2>
+      <p class="hint">
+        Enter any linear or nonlinear equation in terms of <code>x</code> (for example: <code>2x + 5 = 11</code>, <code>x^2 - 5x + 6 = 0</code>, <code>x^3 - 4x - 9 = 0</code>, or <code>cos(x) = x</code>).
+      </p>
+
+      <form id="solver-form" novalidate>
+        <div class="input-row">
+          <label for="equation-input" class="sr-only">Equation in x</label>
+          <input
+            id="equation-input"
+            type="text"
+            value="x^3 - 4x - 9 = 0"
+            placeholder="Enter equation in x (e.g., x^3 - 4x - 9 = 0)"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <button type="submit" id="solve-btn" class="btn-primary">Solve</button>
+        </div>
+
+        <div class="examples">
+          <span class="examples-label">Try an example:</span>
+          <button type="button" class="example-btn" data-eq="2x + 5 = 11">2x + 5 = 11</button>
+          <button type="button" class="example-btn" data-eq="x^2 - 5x + 6 = 0">x^2 - 5x + 6 = 0</button>
+          <button type="button" class="example-btn active" data-eq="x^3 - 4x - 9 = 0">x^3 - 4x - 9 = 0</button>
+          <button type="button" class="example-btn" data-eq="cos(x) = x">cos(x) = x</button>
+        </div>
+
+        <details class="options-drawer">
+          <summary>Optional Settings (Initial Guess &amp; Tolerance)</summary>
+          <div class="options-grid">
+            <label class="field">
+              <span>Initial Guess (x₀) <small>(leave blank for auto)</small></span>
+              <input id="x0-input" type="number" step="any" placeholder="Auto" />
+            </label>
+            <label class="field">
+              <span>Tolerance (ε)</span>
+              <select id="tol-select">
+                <option value="1e-4">0.0001 (10⁻⁴)</option>
+                <option value="1e-6" selected>0.000001 (10⁻⁶)</option>
+                <option value="1e-8">10⁻⁸</option>
+              </select>
+            </label>
+          </div>
+        </details>
+      </form>
+
+      <div id="error-box" class="error-box hidden" role="alert"></div>
+    </section>
+
+    <!-- 2. SOLUTION DISPLAY -->
+    <section class="card" id="solution-card" aria-labelledby="solution-heading">
+      <div class="section-head">
+        <h2 id="solution-heading">2. Computed Solution</h2>
+        <span id="eq-type-badge" class="badge">Cubic (Degree 3)</span>
+      </div>
+
+      <div id="standard-form" class="standard-form"></div>
+      <div id="roots-container" class="roots-container"></div>
+      <p id="solution-note" class="solution-note"></p>
+    </section>
+
+    <!-- 3. NUMERICAL SOLUTION STEPS (EDUCATIONAL) -->
+    <section class="card" id="steps-card" aria-labelledby="steps-heading">
+      <div class="section-head">
+        <h2 id="steps-heading">3. Numerical Solution Steps (Newton-Raphson)</h2>
+        <span id="steps-meta" class="steps-meta"></span>
+      </div>
+
+      <div id="root-selector" class="root-selector hidden"></div>
+
+      <div class="table-wrap">
+        <table class="iter-table">
+          <thead>
+            <tr>
+              <th>Iteration (n)</th>
+              <th>xₙ</th>
+              <th>f(xₙ)</th>
+              <th>f′(xₙ)</th>
+              <th>xₙ₊₁</th>
+              <th>Approx. Error (%)</th>
+            </tr>
+          </thead>
+          <tbody id="iteration-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. BRIEF EXPLANATION OF THE NUMERICAL METHOD -->
+    <section class="card guide-card" aria-labelledby="guide-heading">
+      <h2 id="guide-heading">How the Newton-Raphson Method Works</h2>
+      <p class="formula">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</p>
+      <ol class="guide-list">
+        <li><strong>Rewrite as f(x) = 0:</strong> If the equation has an <code>=</code> sign (like <code>2x + 5 = 11</code>), move all terms to one side so <code>f(x) = (2x + 5) − 11 = 0</code>.</li>
+        <li><strong>Find the derivative f′(x):</strong> Compute the slope of the function at any point <code>x</code>.</li>
+        <li><strong>Iterate from an initial guess x₀:</strong> Use the formula <code>xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</code> to get a closer estimate of the root each step.</li>
+        <li><strong>Stop at tolerance:</strong> Repeat until <code>|f(x)|</code> or the approximate relative error falls below the tolerance <code>ε</code>.</li>
+      </ol>
+      <p class="syntax-note">
+        <strong>Supported syntax:</strong> <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>^</code>, implicit multiplication (<code>2x</code>, <code>3(x-1)</code>), <code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>, <code>exp(x)</code>, <code>e^x</code>, <code>ln(x)</code>, <code>log(x)</code>, <code>sqrt(x)</code>, <code>pi</code>.
+      </p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      CE351 – Numerical Solutions for CE · Final Project · Cebu Institute of Technology – University
+    </div>
+  </footer>
+
+  <script src="mathParser.js"></script>
+  <script src="numericalMethods.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
