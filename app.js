@@ -1,7 +1,6 @@
 /**
  * CE351 Numerical Equation Solver — Application Controller
- * Connects equation workbench, Newton-Raphson & Bisection solvers,
- * verification metrics strip, interactive function plot, and convergence table.
+ * Flow: 1. Equation Input -> 2. Numerical Solution Steps -> 3. Computed Solution & Step-by-Step Walkthrough
  */
 (function () {
   'use strict';
@@ -12,7 +11,8 @@
     method: 'newton-raphson',
     parsed: null,
     output: null,
-    activeRootIndex: 0
+    activeRootIndex: 0,
+    expandAllWalkSteps: false
   };
 
   const dom = {
@@ -42,12 +42,16 @@
     tolSelect: document.getElementById('tol-select'),
     errorBox: document.getElementById('error-box'),
 
-    statusBadge: document.getElementById('status-badge'),
-    copyBtn: document.getElementById('copy-btn'),
-    copyLabel: document.getElementById('copy-label'),
-    rootsContainer: document.getElementById('roots-container'),
-    metricsBar: document.getElementById('metrics-bar'),
-    solutionNote: document.getElementById('solution-note'),
+    methodHeadingName: document.getElementById('method-heading-name'),
+    guideTag: document.getElementById('guide-tag'),
+    guideFormula: document.getElementById('guide-formula'),
+    guideName: document.getElementById('guide-name'),
+    guideSummary: document.getElementById('guide-summary'),
+    guideSteps: document.getElementById('guide-steps'),
+    stepsMeta: document.getElementById('steps-meta'),
+    rootSelector: document.getElementById('root-selector'),
+    thead: document.getElementById('iteration-thead'),
+    tbody: document.getElementById('iteration-tbody'),
 
     canvas: document.getElementById('equation-canvas'),
     hoverReadout: document.getElementById('hover-readout'),
@@ -55,16 +59,13 @@
     zoomOutBtn: document.getElementById('zoom-out-btn'),
     resetViewBtn: document.getElementById('reset-view-btn'),
 
-    stepsMeta: document.getElementById('steps-meta'),
-    rootSelector: document.getElementById('root-selector'),
-    thead: document.getElementById('iteration-thead'),
-    tbody: document.getElementById('iteration-tbody'),
-
-    guideName: document.getElementById('guide-name'),
-    guideTag: document.getElementById('guide-tag'),
-    guideFormula: document.getElementById('guide-formula'),
-    guideSummary: document.getElementById('guide-summary'),
-    guideSteps: document.getElementById('guide-steps')
+    statusBadge: document.getElementById('status-badge'),
+    copyBtn: document.getElementById('copy-btn'),
+    copyLabel: document.getElementById('copy-label'),
+    walkthroughContainer: document.getElementById('walkthrough-container'),
+    rootsContainer: document.getElementById('roots-container'),
+    metricsBar: document.getElementById('metrics-bar'),
+    solutionNote: document.getElementById('solution-note')
   };
 
   const graph = new EquationGraph(dom.canvas, dom.hoverReadout);
@@ -167,6 +168,7 @@
 
     const info = NumericalMethods.METHOD_INFO[state.method];
     if (info) {
+      dom.methodHeadingName.textContent = info.shortName;
       dom.guideName.textContent = info.name;
       dom.guideTag.textContent = info.category;
       dom.guideFormula.textContent = info.formula;
@@ -178,6 +180,183 @@
         dom.guideSteps.appendChild(li);
       });
     }
+  }
+
+  function createWalkStep(numStr, titleText, descText, eqLines = []) {
+    const wrap = document.createElement('div');
+    wrap.className = 'walk-step';
+
+    const num = document.createElement('div');
+    num.className = 'walk-num';
+    num.textContent = numStr;
+
+    const body = document.createElement('div');
+    body.className = 'walk-body';
+
+    const title = document.createElement('div');
+    title.className = 'walk-title';
+    title.textContent = titleText;
+    body.appendChild(title);
+
+    if (descText) {
+      const desc = document.createElement('p');
+      desc.className = 'walk-desc';
+      desc.textContent = descText;
+      body.appendChild(desc);
+    }
+
+    if (eqLines.length > 0) {
+      const eqBox = document.createElement('div');
+      eqBox.className = 'walk-eqs';
+      eqLines.forEach((lineObj) => {
+        const line = document.createElement('div');
+        line.className = `walk-eq-line${lineObj.isFinal ? ' is-final' : ''}`;
+        if (lineObj.tag) {
+          const tagSpan = document.createElement('span');
+          tagSpan.className = 'walk-eq-tag';
+          tagSpan.textContent = lineObj.tag;
+          line.appendChild(tagSpan);
+        }
+        line.appendChild(document.createTextNode(lineObj.text));
+        eqBox.appendChild(line);
+      });
+      body.appendChild(eqBox);
+    }
+
+    wrap.appendChild(num);
+    wrap.appendChild(body);
+    return { wrap, body };
+  }
+
+  /**
+   * Renders the detailed substituted step-by-step math solution in Section 3 (Computed Solution).
+   */
+  function renderStepByStepWalkthrough(parsed, activeSol, solutionsCount) {
+    dom.walkthroughContainer.textContent = '';
+    if (!parsed || !activeSol || !activeSol.iterations || activeSol.iterations.length === 0) {
+      return;
+    }
+
+    const isBisect = activeSol.method === 'bisection';
+    const p = activeSol.initialParams || {};
+    const rootLabel = solutionsCount > 1 ? `Root x${state.activeRootIndex + 1}` : 'Root x';
+
+    // Step 01: Rewrite in standard form f(x) = 0 + derivative or bracket check
+    const step1Lines = [{ tag: 'Standard Form:', text: `f(x) = ${parsed.fString} = 0` }];
+    if (isBisect) {
+      const fa0 = parsed.f(p.a);
+      const fb0 = parsed.f(p.b);
+      step1Lines.push({
+        tag: 'Bracket Check:',
+        text: `a = ${fmtRoot(p.a)} → f(a) = ${fmtSci(fa0)},   b = ${fmtRoot(p.b)} → f(b) = ${fmtSci(fb0)}   (opposite signs)`
+      });
+    } else {
+      step1Lines.push({ tag: 'Derivative:', text: `f′(x) = ${parsed.dfString}` });
+      step1Lines.push({ tag: 'Initial Guess:', text: `x₀ = ${fmtRoot(p.x0)}` });
+    }
+    const step1 = createWalkStep(
+      '01',
+      isBisect
+        ? `Set up f(x) = 0 and Initial Bracket for ${rootLabel}`
+        : `Rewrite as f(x) = 0 and Compute Derivative f′(x)`,
+      parsed.hasEquals
+        ? `Move all terms of "${parsed.rawInput}" to one side to form f(x) = 0.`
+        : `Evaluate the expression in standard root-finding form f(x) = 0.`,
+      step1Lines
+    );
+    dom.walkthroughContainer.appendChild(step1.wrap);
+
+    // Step 02: Explicit iterative substitutions
+    const iters = activeSol.iterations;
+    const maxPreview = 6;
+    const needsCollapse = iters.length > maxPreview && !state.expandAllWalkSteps;
+    const shownIters = needsCollapse
+      ? [...iters.slice(0, 3), null, iters[iters.length - 1]]
+      : iters;
+
+    const iterLines = shownIters.map((step) => {
+      if (!step) {
+        return {
+          tag: '···',
+          text: `${iters.length - 4} intermediate iterations omitted (click below to view all ${iters.length} steps)`
+        };
+      }
+      const isLast = step.iter === iters.length;
+      const errTxt = step.relErrorPercent === null ? '' : `   (|εₐ| = ${fmtSci(step.relErrorPercent)}%)`;
+
+      if (isBisect) {
+        return {
+          tag: `Iter ${step.iter}:`,
+          text: `c = (${fmtNum(step.a)} + ${fmtNum(step.b)}) / 2 = ${fmtNum(step.c)},   f(c) = ${fmtSci(step.fc)}${errTxt}`,
+          isFinal: isLast
+        };
+      }
+      return {
+        tag: `Iter ${step.iter}:`,
+        text: `x${step.iter} = ${fmtNum(step.x)} − (${fmtSci(step.fx)}) / (${fmtSci(step.dfx)}) = ${fmtNum(step.xNext)}${errTxt}`,
+        isFinal: isLast
+      };
+    });
+
+    const step2 = createWalkStep(
+      '02',
+      isBisect
+        ? 'Apply Bisection Midpoint Formula Step-by-Step'
+        : 'Apply Newton-Raphson Formula Step-by-Step',
+      isBisect
+        ? 'Repeatedly bisect [a, b] and keep the subinterval where f(x) changes sign until tolerance ε is met:'
+        : 'Substitute xₙ, f(xₙ), and f′(xₙ) into xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ) until tolerance ε is met:',
+      iterLines
+    );
+
+    if (iters.length > maxPreview) {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'walk-toggle-btn';
+      toggleBtn.textContent = state.expandAllWalkSteps
+        ? 'Show compact summary'
+        : `Show all ${iters.length} intermediate steps`;
+      toggleBtn.addEventListener('click', () => {
+        state.expandAllWalkSteps = !state.expandAllWalkSteps;
+        renderStepByStepWalkthrough(parsed, activeSol, solutionsCount);
+      });
+      step2.body.appendChild(toggleBtn);
+    }
+    dom.walkthroughContainer.appendChild(step2.wrap);
+
+    // Step 03: Verification & final conclusion
+    const r = activeSol.root;
+    const residual = parsed.f(r);
+    const verifyLines = [
+      {
+        tag: 'Substitute:',
+        text: `f(${fmtRoot(r)}) = ${fmtSci(residual)} ≈ 0`
+      }
+    ];
+    if (parsed.hasEquals && parsed.lhsFn && parsed.rhsFn) {
+      verifyLines.push({
+        tag: 'Balance Check:',
+        text: `LHS = ${fmtRoot(parsed.lhsFn(r))}   and   RHS = ${fmtRoot(parsed.rhsFn(r))}`
+      });
+    } else if (parsed.classification.isLinear) {
+      verifyLines.push({
+        tag: 'Exact Check:',
+        text: `Analytical linear root x = ${fmtRoot(parsed.classification.exactRoot)}`
+      });
+    }
+    verifyLines.push({
+      tag: 'Conclusion:',
+      text: `${rootLabel} ≈ ${fmtRoot(r)} (converged in ${iters.length} iteration${iters.length === 1 ? '' : 's'})`,
+      isFinal: true
+    });
+
+    const step3 = createWalkStep(
+      '03',
+      'Verify Approximate Root',
+      'Substitute the converged value back into the original equation to confirm accuracy:',
+      verifyLines
+    );
+    dom.walkthroughContainer.appendChild(step3.wrap);
   }
 
   function renderMetrics(parsed, activeSol) {
@@ -217,7 +396,7 @@
   }
 
   function renderEmptyTable() {
-    dom.stepsMeta.textContent = '0 iterations';
+    dom.stepsMeta.textContent = '0 steps';
     const tr = document.createElement('tr');
     const td = document.createElement('td');
     td.colSpan = 6;
@@ -236,6 +415,7 @@
     dom.rootSelector.textContent = '';
     dom.thead.textContent = '';
     dom.tbody.textContent = '';
+    dom.walkthroughContainer.textContent = '';
 
     const solutions = out.solutions || [];
 
@@ -266,63 +446,17 @@
         : 'Converged';
     dom.statusBadge.className = 'pill pill-success';
 
-    solutions.forEach((sol, idx) => {
-      const card = document.createElement('div');
-      card.className = `root-card${idx === state.activeRootIndex ? ' active' : ''}`;
-      card.setAttribute('role', 'button');
-      card.tabIndex = 0;
-
-      const head = document.createElement('div');
-      head.className = 'root-card-head';
-      const dot = document.createElement('span');
-      dot.className = 'status-dot';
-      const lbl = document.createElement('span');
-      lbl.textContent = solutions.length > 1 ? `Root x${idx + 1}` : 'Approximate Root';
-      head.appendChild(dot);
-      head.appendChild(lbl);
-
-      const val = document.createElement('div');
-      val.className = 'root-card-val';
-      val.textContent = `x ≈ ${fmtRoot(sol.root)}`;
-
-      card.appendChild(head);
-      card.appendChild(val);
-
-      const pick = () => {
-        state.activeRootIndex = idx;
-        renderSolutionAndTable();
-      };
-      card.addEventListener('click', pick);
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          pick();
-        }
-      });
-
-      dom.rootsContainer.appendChild(card);
-    });
-
-    const activeSol = solutions[state.activeRootIndex] || solutions[0];
-    renderMetrics(parsed, activeSol);
-
-    if (activeSol && activeSol.fallbackNote) {
-      dom.solutionNote.textContent = activeSol.fallbackNote;
-    } else if (parsed.classification.isLinear) {
-      dom.solutionNote.textContent = `Solved linearly with verified exact root x = ${fmtRoot(parsed.classification.exactRoot)}.`;
-    } else {
-      dom.solutionNote.textContent = out.message;
-    }
-
+    // Root selector tabs in Section 2 when multiple roots exist
     if (solutions.length > 1) {
       dom.rootSelector.classList.remove('hidden');
       solutions.forEach((sol, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `root-tab${idx === state.activeRootIndex ? ' active' : ''}`;
-        btn.textContent = `x${idx + 1} ≈ ${fmtRoot(sol.root)}`;
+        btn.textContent = `Root x${idx + 1} ≈ ${fmtRoot(sol.root)}`;
         btn.addEventListener('click', () => {
           state.activeRootIndex = idx;
+          state.expandAllWalkSteps = false;
           renderSolutionAndTable();
         });
         dom.rootSelector.appendChild(btn);
@@ -331,6 +465,9 @@
       dom.rootSelector.classList.add('hidden');
     }
 
+    const activeSol = solutions[state.activeRootIndex] || solutions[0];
+
+    // Section 2: Convergence table + graph
     if (!activeSol || !activeSol.iterations.length) {
       renderEmptyTable();
     } else {
@@ -381,6 +518,57 @@
     }
 
     graph.setData(parsed, solutions, state.activeRootIndex);
+
+    // Section 3: Step-by-Step Solution Walkthrough + Final Computed Root(s)
+    renderStepByStepWalkthrough(parsed, activeSol, solutions.length);
+
+    solutions.forEach((sol, idx) => {
+      const card = document.createElement('div');
+      card.className = `root-card${idx === state.activeRootIndex ? ' active' : ''}`;
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+
+      const head = document.createElement('div');
+      head.className = 'root-card-head';
+      const dot = document.createElement('span');
+      dot.className = 'status-dot';
+      const lbl = document.createElement('span');
+      lbl.textContent = solutions.length > 1 ? `Root x${idx + 1}` : 'Approximate Root';
+      head.appendChild(dot);
+      head.appendChild(lbl);
+
+      const val = document.createElement('div');
+      val.className = 'root-card-val';
+      val.textContent = `x ≈ ${fmtRoot(sol.root)}`;
+
+      card.appendChild(head);
+      card.appendChild(val);
+
+      const pick = () => {
+        state.activeRootIndex = idx;
+        state.expandAllWalkSteps = false;
+        renderSolutionAndTable();
+      };
+      card.addEventListener('click', pick);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          pick();
+        }
+      });
+
+      dom.rootsContainer.appendChild(card);
+    });
+
+    renderMetrics(parsed, activeSol);
+
+    if (activeSol && activeSol.fallbackNote) {
+      dom.solutionNote.textContent = activeSol.fallbackNote;
+    } else if (parsed.classification.isLinear) {
+      dom.solutionNote.textContent = `Solved linearly with verified exact root x = ${fmtRoot(parsed.classification.exactRoot)}.`;
+    } else {
+      dom.solutionNote.textContent = out.message;
+    }
   }
 
   function solve() {
@@ -396,6 +584,7 @@
     }
 
     state.parsed = parsed;
+    state.expandAllWalkSteps = false;
     updateLivePreview();
 
     const tol = parseFloat(dom.tolSelect.value) || 1e-6;
@@ -498,12 +687,13 @@
     const sols = state.output.solutions || [];
     const lines = [
       `Equation: ${state.parsed.rawInput}`,
+      `Standard Form: f(x) = ${state.parsed.fString} = 0`,
       `Method: ${NumericalMethods.METHOD_INFO[state.method].name}`
     ];
     if (sols.length) {
       sols.forEach((s, i) => {
         const lbl = sols.length > 1 ? `Root x${i + 1}` : 'Root x';
-        lines.push(`${lbl} ≈ ${fmtRoot(s.root)} (f(x) = ${fmtSci(state.parsed.f(s.root))})`);
+        lines.push(`${lbl} ≈ ${fmtRoot(s.root)} (f(x) = ${fmtSci(state.parsed.f(s.root))}, ${s.iterations.length} iterations)`);
       });
     } else {
       lines.push(state.output.message);
@@ -512,7 +702,7 @@
       navigator.clipboard.writeText(lines.join('\n')).then(() => {
         dom.copyLabel.textContent = 'Copied';
         setTimeout(() => {
-          dom.copyLabel.textContent = 'Copy Result';
+          dom.copyLabel.textContent = 'Copy Solution';
         }, 1500);
       });
     }

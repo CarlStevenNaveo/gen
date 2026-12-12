@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <!-- Minimal Architectural Top Bar -->
@@ -35,7 +35,8 @@
       </div>
 
       <div class="topbar-actions">
-        <a href="#methodology" class="topbar-link">Methodology</a>
+        <a href="#numerical-steps" class="topbar-link">Steps</a>
+        <a href="#computed-solution" class="topbar-link">Solution</a>
         <button type="button" id="theme-toggle" class="icon-toggle" aria-label="Toggle color theme" title="Switch light or dark theme">
           <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
@@ -51,12 +52,12 @@
   </header>
 
   <main class="container main">
-    <!-- EQUATION WORKBENCH -->
-    <section class="panel workbench" aria-labelledby="workbench-heading">
+    <!-- 1. EQUATION INPUT -->
+    <section class="panel workbench" id="equation-section" aria-labelledby="workbench-heading">
       <div class="panel-header">
         <div>
-          <div class="eyebrow">Equation Input</div>
-          <h2 id="workbench-heading">Linear &amp; Nonlinear Root Finder</h2>
+          <div class="eyebrow">Step 01 · Equation Input</div>
+          <h2 id="workbench-heading">Linear &amp; Nonlinear Equation Input</h2>
         </div>
 
         <div class="segmented" role="radiogroup" aria-label="Select numerical method">
@@ -141,7 +142,7 @@
           </div>
         </div>
 
-        <!-- Solver Parameters (Clean Expandable Section) -->
+        <!-- Solver Parameters -->
         <details class="settings-drawer">
           <summary>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -181,13 +182,88 @@
       <div id="error-box" class="alert-error hidden" role="alert"></div>
     </section>
 
-    <!-- COMPUTED SOLUTION SUMMARY -->
-    <section class="panel solution-panel" id="solution-card" aria-labelledby="solution-heading">
+    <!-- 2. NUMERICAL SOLUTION STEPS (NEWTON-RAPHSON / BISECTION) -->
+    <section class="panel steps-section" id="numerical-steps" aria-labelledby="steps-heading">
       <div class="panel-header">
         <div>
-          <div class="eyebrow">Computed Solution</div>
+          <div class="eyebrow">Step 02 · Numerical Method Execution</div>
           <div class="heading-inline">
-            <h2 id="solution-heading">Approximate Root(s)</h2>
+            <h2 id="steps-heading">Numerical Solution Steps (<span id="method-heading-name">Newton-Raphson</span>)</h2>
+            <span id="guide-tag" class="pill pill-accent">Open Method</span>
+          </div>
+        </div>
+        <div class="steps-head-right">
+          <code id="guide-formula" class="formula-pill">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</code>
+          <span id="steps-meta" class="meta-chip">5 steps</span>
+        </div>
+      </div>
+
+      <!-- Root Switcher when multiple roots exist -->
+      <div id="root-selector" class="root-tabs hidden"></div>
+
+      <!-- Iteration Table + Function Plot side by side -->
+      <div class="analysis-grid">
+        <div class="subpanel table-subpanel">
+          <div class="subpanel-head">
+            <h3>Iteration Convergence Table</h3>
+            <span class="subpanel-note">Approximating x until |εₐ| ≤ ε</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead id="iteration-thead"></thead>
+              <tbody id="iteration-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="subpanel graph-subpanel">
+          <div class="subpanel-head">
+            <div class="plot-legend-inline">
+              <h3>Function Plot</h3>
+              <span class="legend-item"><span class="line-swatch"></span>f(x)</span>
+              <span class="legend-item"><span class="dot-swatch"></span>Root</span>
+            </div>
+            <div class="graph-tools">
+              <button type="button" id="zoom-in-btn" class="tool-btn" title="Zoom in" aria-label="Zoom in">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+              <button type="button" id="zoom-out-btn" class="tool-btn" title="Zoom out" aria-label="Zoom out">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <path d="M5 12h14" />
+                </svg>
+              </button>
+              <button type="button" id="reset-view-btn" class="tool-btn tool-text" title="Reset plot view">Reset</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="equation-canvas" aria-label="Coordinate plot of y equals f of x with marked root locations"></canvas>
+            <div id="hover-readout" class="hover-readout" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Concise Method Reference Toggle inside Step 2 -->
+      <details class="method-ref-drawer">
+        <summary>
+          <span>How <strong id="guide-name">Newton-Raphson Method</strong> Works (Algorithm Summary)</span>
+        </summary>
+        <div class="method-ref-body">
+          <p id="guide-summary" class="formula-summary"></p>
+          <ol id="guide-steps" class="step-list"></ol>
+        </div>
+      </details>
+    </section>
+
+    <!-- 3. COMPUTED SOLUTION (FINAL ANSWER + STEP-BY-STEP SOLUTIONS) -->
+    <section class="panel solution-panel" id="computed-solution" aria-labelledby="solution-heading">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Step 03 · Computed Solution</div>
+          <div class="heading-inline">
+            <h2 id="solution-heading">Computed Solution &amp; Step-by-Step Walkthrough</h2>
             <span id="status-badge" class="pill pill-success">Converged</span>
           </div>
         </div>
@@ -197,87 +273,19 @@
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
           </svg>
-          <span id="copy-label">Copy Result</span>
+          <span id="copy-label">Copy Solution</span>
         </button>
       </div>
 
-      <div id="roots-container" class="roots-row"></div>
-      <div id="metrics-bar" class="metrics-bar"></div>
-      <p id="solution-note" class="solution-caption"></p>
-    </section>
+      <!-- Detailed Step-by-Step Substituted Math Walkthrough -->
+      <div id="walkthrough-container" class="walkthrough-list"></div>
 
-    <!-- GRAPH & CONVERGENCE TABLE -->
-    <section class="analysis-grid" aria-label="Graphical plot and iteration table">
-      <div class="panel graph-panel">
-        <div class="panel-header compact">
-          <div>
-            <div class="eyebrow">Graphical Analysis</div>
-            <h2>Function Plot</h2>
-          </div>
-          <div class="graph-tools">
-            <button type="button" id="zoom-in-btn" class="tool-btn" title="Zoom in" aria-label="Zoom in">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-            <button type="button" id="zoom-out-btn" class="tool-btn" title="Zoom out" aria-label="Zoom out">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                <path d="M5 12h14" />
-              </svg>
-            </button>
-            <button type="button" id="reset-view-btn" class="tool-btn tool-text" title="Reset plot view">Reset</button>
-          </div>
-        </div>
-
-        <div class="plot-meta">
-          <span class="legend-item"><span class="line-swatch"></span>y = f(x)</span>
-          <span class="legend-item"><span class="dot-swatch"></span>Computed Root</span>
-          <span class="plot-hint">Hover to inspect · Drag to pan</span>
-        </div>
-
-        <div class="canvas-wrap">
-          <canvas id="equation-canvas" aria-label="Coordinate plot of y equals f of x with marked root locations"></canvas>
-          <div id="hover-readout" class="hover-readout" aria-hidden="true"></div>
-        </div>
-      </div>
-
-      <div class="panel table-panel">
-        <div class="panel-header compact">
-          <div>
-            <div class="eyebrow">Numerical Convergence</div>
-            <h2>Iteration Table</h2>
-          </div>
-          <span id="steps-meta" class="meta-chip">5 iterations</span>
-        </div>
-
-        <div id="root-selector" class="root-tabs hidden"></div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead id="iteration-thead"></thead>
-            <tbody id="iteration-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- METHODOLOGY REFERENCE -->
-    <section class="panel method-panel" id="methodology" aria-labelledby="guide-heading">
-      <div class="panel-header compact">
-        <div>
-          <div class="eyebrow">Methodology</div>
-          <h2 id="guide-heading">How <span id="guide-name">Newton-Raphson Method</span> Works</h2>
-        </div>
-        <span id="guide-tag" class="pill pill-accent">Open Method</span>
-      </div>
-
-      <div class="method-layout">
-        <div class="formula-block">
-          <div class="formula-eyebrow">Recurrence Relation</div>
-          <div id="guide-formula" class="formula-expr">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</div>
-          <p id="guide-summary" class="formula-summary"></p>
-        </div>
-        <ol id="guide-steps" class="step-list"></ol>
+      <!-- Final Computed Answer Banner & Verification Strip -->
+      <div class="final-answer-block">
+        <div class="final-answer-label">Final Computed Answer</div>
+        <div id="roots-container" class="roots-row"></div>
+        <div id="metrics-bar" class="metrics-bar"></div>
+        <p id="solution-note" class="solution-caption"></p>
       </div>
     </section>
   </main>
@@ -289,9 +297,9 @@
     </div>
   </footer>
 
-  <script src="mathParser.js?v=4"></script>
-  <script src="numericalMethods.js?v=4"></script>
-  <script src="graph.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="mathParser.js?v=5"></script>
+  <script src="numericalMethods.js?v=5"></script>
+  <script src="graph.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
