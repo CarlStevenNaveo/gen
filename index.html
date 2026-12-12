@@ -4,56 +4,129 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CE351 — Linear &amp; Nonlinear Equation Solver</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
-  <header class="header">
-    <div class="container">
-      <p class="course-tag">Cebu Institute of Technology – University · CE351 Numerical Solutions for CE</p>
-      <h1>Linear &amp; Nonlinear Equation Solver</h1>
-      <p class="subtitle">
-        A simple educational tool for finding approximate root(s) of <code>x</code> using the <strong>Newton-Raphson Method</strong>.
-      </p>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="hero-brand">
+        <div class="hero-icon" aria-hidden="true">f(x)</div>
+        <div>
+          <p class="course-tag">Cebu Institute of Technology – University · CE351 Numerical Solutions for CE</p>
+          <h1>Linear &amp; Nonlinear Equation Solver</h1>
+          <p class="hero-sub">
+            Solve linear and nonlinear equations in <code>x</code> with visual graphing, approximate root verification, and step-by-step iterations.
+          </p>
+        </div>
+      </div>
+      <button type="button" id="theme-toggle" class="theme-btn" aria-label="Toggle dark mode" title="Toggle light/dark theme">
+        <span id="theme-icon" aria-hidden="true">🌙</span>
+        <span id="theme-label">Dark</span>
+      </button>
     </div>
   </header>
 
   <main class="container main">
-    <!-- 1. EQUATION INPUT -->
-    <section class="card" aria-labelledby="input-heading">
-      <h2 id="input-heading">1. Equation Input</h2>
-      <p class="hint">
-        Enter any linear or nonlinear equation in terms of <code>x</code> (for example: <code>2x + 5 = 11</code>, <code>x^2 - 5x + 6 = 0</code>, <code>x^3 - 4x - 9 = 0</code>, or <code>cos(x) = x</code>).
-      </p>
+    <!-- 1. EQUATION INPUT & METHOD -->
+    <section class="card input-card" aria-labelledby="input-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="input-heading">1. Equation Input</h2>
+          <p class="hint">
+            Type any linear or nonlinear equation in <code>x</code> (e.g. <code>2x + 5 = 11</code>, <code>x^3 - 4x - 9 = 0</code>, or <code>cos(x) = x</code>).
+          </p>
+        </div>
+        <!-- 2-Method Segmented Switch -->
+        <div class="method-switch" role="radiogroup" aria-label="Numerical Method">
+          <button type="button" class="method-pill active" data-method="newton-raphson" role="radio" aria-checked="true">
+            Newton-Raphson
+          </button>
+          <button type="button" class="method-pill" data-method="bisection" role="radio" aria-checked="false">
+            Bisection
+          </button>
+        </div>
+      </div>
 
       <form id="solver-form" novalidate>
         <div class="input-row">
           <label for="equation-input" class="sr-only">Equation in x</label>
-          <input
-            id="equation-input"
-            type="text"
-            value="x^3 - 4x - 9 = 0"
-            placeholder="Enter equation in x (e.g., x^3 - 4x - 9 = 0)"
-            autocomplete="off"
-            spellcheck="false"
-            required
-          />
-          <button type="submit" id="solve-btn" class="btn-primary">Solve</button>
+          <div class="input-box">
+            <span class="input-tag" aria-hidden="true">Eq</span>
+            <input
+              id="equation-input"
+              type="text"
+              value="x^3 - 4x - 9 = 0"
+              placeholder="Enter equation in x (e.g., x^3 - 4x - 9 = 0)"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <button type="button" id="clear-btn" class="clear-btn" title="Clear input" aria-label="Clear input">×</button>
+          </div>
+          <button type="submit" id="solve-btn" class="btn-primary">
+            Solve for x
+          </button>
         </div>
 
-        <div class="examples">
-          <span class="examples-label">Try an example:</span>
-          <button type="button" class="example-btn" data-eq="2x + 5 = 11">2x + 5 = 11</button>
-          <button type="button" class="example-btn" data-eq="x^2 - 5x + 6 = 0">x^2 - 5x + 6 = 0</button>
-          <button type="button" class="example-btn active" data-eq="x^3 - 4x - 9 = 0">x^3 - 4x - 9 = 0</button>
-          <button type="button" class="example-btn" data-eq="cos(x) = x">cos(x) = x</button>
+        <!-- Math Symbol Toolbar -->
+        <div class="keypad-row" aria-label="Insert math symbols">
+          <span class="row-label">Symbols:</span>
+          <div class="keypad-btns" id="math-keypad">
+            <button type="button" class="key-btn" data-insert="^2">x²</button>
+            <button type="button" class="key-btn" data-insert="^3">x³</button>
+            <button type="button" class="key-btn" data-insert="^">^</button>
+            <button type="button" class="key-btn" data-insert="sqrt()">√( )</button>
+            <button type="button" class="key-btn" data-insert="sin()">sin( )</button>
+            <button type="button" class="key-btn" data-insert="cos()">cos( )</button>
+            <button type="button" class="key-btn" data-insert="e^x">eˣ</button>
+            <button type="button" class="key-btn" data-insert="ln()">ln( )</button>
+            <button type="button" class="key-btn" data-insert="pi">π</button>
+          </div>
         </div>
 
+        <!-- Live Parsed Preview -->
+        <div id="live-preview" class="preview-bar" aria-live="polite">
+          <div class="preview-left">
+            <span id="preview-fx">f(x) = x^3 - 4x - 9 = 0</span>
+            <span class="preview-sep" aria-hidden="true">·</span>
+            <span id="preview-dfx">f′(x) = 3x^2 - 4</span>
+          </div>
+          <span id="eq-type-badge" class="badge badge-primary">Cubic (Degree 3)</span>
+        </div>
+
+        <!-- Quick Examples -->
+        <div class="examples-row">
+          <span class="row-label">Examples:</span>
+          <div class="examples-list">
+            <button type="button" class="example-btn" data-eq="2x + 5 = 11">Linear: 2x + 5 = 11</button>
+            <button type="button" class="example-btn" data-eq="x^2 - 5x + 6 = 0">Quadratic: x² − 5x + 6 = 0</button>
+            <button type="button" class="example-btn active" data-eq="x^3 - 4x - 9 = 0">Cubic: x³ − 4x − 9 = 0</button>
+            <button type="button" class="example-btn" data-eq="cos(x) = x">Trig: cos(x) = x</button>
+            <button type="button" class="example-btn" data-eq="e^x - 4x = 0">Exp: e^x − 4x = 0</button>
+          </div>
+        </div>
+
+        <!-- Optional Settings -->
         <details class="options-drawer">
-          <summary>Optional Settings (Initial Guess &amp; Tolerance)</summary>
+          <summary>Optional Settings (Custom Initial Guess / Bracket &amp; Tolerance)</summary>
           <div class="options-grid">
-            <label class="field">
-              <span>Initial Guess (x₀) <small>(leave blank for auto)</small></span>
+            <label class="field" id="field-x0">
+              <span>Initial Guess (x₀) <small>(leave blank for Auto)</small></span>
               <input id="x0-input" type="number" step="any" placeholder="Auto" />
+            </label>
+            <label class="field hidden" id="field-a">
+              <span>Lower Bound (a) <small>(leave blank for Auto)</small></span>
+              <input id="a-input" type="number" step="any" placeholder="Auto" />
+            </label>
+            <label class="field hidden" id="field-b">
+              <span>Upper Bound (b) <small>(leave blank for Auto)</small></span>
+              <input id="b-input" type="number" step="any" placeholder="Auto" />
             </label>
             <label class="field">
               <span>Tolerance (ε)</span>
@@ -71,56 +144,74 @@
     </section>
 
     <!-- 2. SOLUTION DISPLAY -->
-    <section class="card" id="solution-card" aria-labelledby="solution-heading">
+    <section class="card solution-card" id="solution-card" aria-labelledby="solution-heading">
       <div class="section-head">
-        <h2 id="solution-heading">2. Computed Solution</h2>
-        <span id="eq-type-badge" class="badge">Cubic (Degree 3)</span>
+        <div class="title-with-badge">
+          <h2 id="solution-heading">2. Computed Solution</h2>
+          <span id="status-badge" class="badge badge-success">Converged</span>
+        </div>
+        <button type="button" id="copy-btn" class="btn-ghost">Copy Answer</button>
       </div>
 
-      <div id="standard-form" class="standard-form"></div>
-      <div id="roots-container" class="roots-container"></div>
+      <div id="roots-container" class="roots-grid"></div>
       <p id="solution-note" class="solution-note"></p>
     </section>
 
-    <!-- 3. NUMERICAL SOLUTION STEPS (EDUCATIONAL) -->
-    <section class="card" id="steps-card" aria-labelledby="steps-heading">
-      <div class="section-head">
-        <h2 id="steps-heading">3. Numerical Solution Steps (Newton-Raphson)</h2>
-        <span id="steps-meta" class="steps-meta"></span>
+    <!-- 3. GRAPH + STEP-BY-STEP TABLE -->
+    <section class="workspace-grid" aria-label="Visual plot and numerical iterations">
+      <!-- Function Graph -->
+      <div class="card graph-card">
+        <div class="section-head compact">
+          <div>
+            <h2>Function Graph</h2>
+            <p class="mini-sub">Hover over the curve to inspect <code>(x, f(x))</code></p>
+          </div>
+          <div class="graph-legend">
+            <span class="legend-item"><span class="dot dot-curve"></span>f(x)</span>
+            <span class="legend-item"><span class="dot dot-root"></span>Root</span>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="equation-canvas" aria-label="Plot of y equals f of x with marked roots"></canvas>
+          <div id="hover-readout" class="hover-readout" aria-hidden="true"></div>
+        </div>
       </div>
 
-      <div id="root-selector" class="root-selector hidden"></div>
+      <!-- Iteration Steps -->
+      <div class="card steps-card">
+        <div class="section-head compact">
+          <div>
+            <h2>3. Iteration Steps</h2>
+            <p id="steps-meta" class="mini-sub">Newton-Raphson Method</p>
+          </div>
+        </div>
 
-      <div class="table-wrap">
-        <table class="iter-table">
-          <thead>
-            <tr>
-              <th>Iteration (n)</th>
-              <th>xₙ</th>
-              <th>f(xₙ)</th>
-              <th>f′(xₙ)</th>
-              <th>xₙ₊₁</th>
-              <th>Approx. Error (%)</th>
-            </tr>
-          </thead>
-          <tbody id="iteration-tbody"></tbody>
-        </table>
+        <div id="root-selector" class="root-selector hidden"></div>
+
+        <div class="table-wrap">
+          <table class="iter-table">
+            <thead id="iteration-thead"></thead>
+            <tbody id="iteration-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- 4. BRIEF EXPLANATION OF THE NUMERICAL METHOD -->
+    <!-- 4. EDUCATIONAL METHOD EXPLANATION -->
     <section class="card guide-card" aria-labelledby="guide-heading">
-      <h2 id="guide-heading">How the Newton-Raphson Method Works</h2>
-      <p class="formula">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</p>
-      <ol class="guide-list">
-        <li><strong>Rewrite as f(x) = 0:</strong> If the equation has an <code>=</code> sign (like <code>2x + 5 = 11</code>), move all terms to one side so <code>f(x) = (2x + 5) − 11 = 0</code>.</li>
-        <li><strong>Find the derivative f′(x):</strong> Compute the slope of the function at any point <code>x</code>.</li>
-        <li><strong>Iterate from an initial guess x₀:</strong> Use the formula <code>xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</code> to get a closer estimate of the root each step.</li>
-        <li><strong>Stop at tolerance:</strong> Repeat until <code>|f(x)|</code> or the approximate relative error falls below the tolerance <code>ε</code>.</li>
-      </ol>
-      <p class="syntax-note">
-        <strong>Supported syntax:</strong> <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>^</code>, implicit multiplication (<code>2x</code>, <code>3(x-1)</code>), <code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>, <code>exp(x)</code>, <code>e^x</code>, <code>ln(x)</code>, <code>log(x)</code>, <code>sqrt(x)</code>, <code>pi</code>.
-      </p>
+      <div class="section-head compact">
+        <h2 id="guide-heading">How <span id="guide-name">Newton-Raphson Method</span> Works</h2>
+        <span id="guide-tag" class="badge badge-gold">Open Method</span>
+      </div>
+
+      <div class="guide-grid">
+        <div class="formula-card">
+          <span class="formula-label">Core Formula</span>
+          <div id="guide-formula" class="formula-math">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</div>
+          <p id="guide-summary" class="formula-desc"></p>
+        </div>
+        <ol id="guide-steps" class="guide-list"></ol>
+      </div>
     </section>
   </main>
 
@@ -130,8 +221,9 @@
     </div>
   </footer>
 
-  <script src="mathParser.js"></script>
-  <script src="numericalMethods.js"></script>
-  <script src="app.js"></script>
+  <script src="mathParser.js?v=2"></script>
+  <script src="numericalMethods.js?v=2"></script>
+  <script src="graph.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

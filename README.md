@@ -3,17 +3,17 @@
 **Cebu Institute of Technology – University**  
 **CE351 – Numerical Solutions for CE · Final Project**
 
-A simple, functional, and educational website that solves linear and nonlinear equations in `x` using the **Newton-Raphson Method**.
+A clean, modern, and educational website that solves linear and nonlinear equations in `x` using the **Newton-Raphson Method** and **Bisection Method**.
 
-## How It Meets the Project Requirements
-1. **Equation Input**: Accepts any linear or nonlinear equation in `x` (such as `2x + 5 = 11`, `x^2 - 5x + 6 = 0`, `x^3 - 4x - 9 = 0`, or `cos(x) = x`).
-2. **Numerical Solution**: Automatically rewrites `LHS = RHS` into $f(x) = 0$, computes the derivative $f'(x)$, and applies the **Newton-Raphson Method**:
-   $$x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}$$
-3. **Solution Display**: Clearly displays the approximate root(s) of `x`, verifies $f(x) \approx 0$, and shows the step-by-step iteration table along with a short explanation of how the method works.
+## Features Aligned with Project Guidelines
+1. **Equation Input**: Clean equation bar with a clickable math symbol toolbar (`x²`, `x³`, `√`, `sin`, `cos`, `e^x`, `ln`, `π`), live standard-form preview, and quick linear & nonlinear examples.
+2. **Numerical Solution**: Supports **Newton-Raphson** ($x_{n+1} = x_n - f(x_n)/f'(x_n)$) and **Bisection** ($c = (a + b)/2$), with automatic root detection plus optional custom initial guess/bracket and tolerance settings.
+3. **Solution Display**: Clearly highlights the computed root(s) with $f(x) \approx 0$ verification, an interactive hoverable function plot of $y = f(x)$, a step-by-step iteration table, a short "How It Works" guide, and a Light/Dark theme switch.
 
 ## Files
-- `index.html` — Page layout (input, solution display, iteration steps, and method guide)
-- `styles.css` — Clean, responsive styling
+- `index.html` — Page layout and semantic structure
+- `styles.css` — Modern responsive Light & Dark theme styling
 - `mathParser.js` — Safe mathematical expression parser and symbolic differentiator
-- `numericalMethods.js` — Newton-Raphson solver with automatic root detection
-- `app.js` — Connects the form, solver, and results table
+- `numericalMethods.js` — Newton-Raphson and Bisection numerical solvers
+- `graph.js` — Theme-aware HTML5 Canvas function plotter
+- `app.js` — UI controller, symbol keypad, and results renderer
