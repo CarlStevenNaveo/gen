@@ -44,6 +44,7 @@
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --font-math: 'STIX Two Text', 'Cambria Math', 'Latin Modern Math', Georgia, 'Times New Roman', serif;
 }
 
 [data-theme='dark'] {
@@ -933,112 +934,208 @@ code {
 }
 
 /* ==========================================================================
-   Step-by-Step Solution Walkthrough (Section 3 — Computed Solution)
+   Textbook Step-by-Step Math Solution Sheet (Section 3 — Computed Solution)
    ========================================================================== */
 
-.walkthrough-list {
+.solution-sheet {
+  padding: 6px 8px 20px;
+}
+
+.sheet-equation-banner {
+  text-align: center;
+  padding: 8px 0 22px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+
+.sheet-equation-banner .math-expr {
+  font-size: 1.38rem;
+}
+
+.sol-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 24px;
 }
 
-.walk-step {
+.sol-item {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  gap: 14px;
 }
 
-.walk-num {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  border-radius: 6px;
-  padding: 3px 7px;
+.sol-num {
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: var(--text-2);
+  min-width: 24px;
+  padding-top: 1px;
   flex-shrink: 0;
-  margin-top: 1px;
 }
 
-.walk-body {
+.sol-content {
   flex: 1;
   min-width: 0;
 }
 
-.walk-title {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text);
-  margin-bottom: 4px;
-}
-
-.walk-desc {
-  font-size: 0.82rem;
-  color: var(--text-2);
+.sol-prose {
   margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--text);
 }
 
-.walk-eqs {
-  margin-top: 8px;
+.sol-prose strong {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sol-math-stack {
+  margin-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 16px;
 }
 
-.walk-eq-line {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 7px 10px;
+.math-display {
+  width: 100%;
   overflow-x: auto;
+  padding: 4px 8px;
+  text-align: center;
+}
+
+.math-expr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  font-family: var(--font-math);
+  font-size: 1.24rem;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.math-inline {
+  font-family: var(--font-math);
+  font-size: 1.06em;
+  color: var(--text);
+}
+
+.mvar {
+  font-style: italic;
+}
+
+.mfn {
+  font-style: normal;
+}
+
+.mop {
+  margin: 0 0.28em;
+}
+
+.math-expr sup,
+.math-inline sup {
+  font-size: 0.68em;
+  line-height: 0;
+  position: relative;
+  top: -0.45em;
+  margin-left: 0.04em;
+}
+
+.math-expr sub,
+.math-inline sub {
+  font-size: 0.68em;
+  line-height: 0;
+  position: relative;
+  bottom: -0.25em;
+  margin-left: 0.04em;
+}
+
+/* True vertical fraction with full-width horizontal vinculum bar */
+.mfrac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  vertical-align: middle;
+  margin: 0 0.22em;
+  line-height: 1.15;
+}
+
+.mnum {
+  width: 100%;
+  padding: 0 0.35em 0.14em;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   white-space: nowrap;
 }
 
-.walk-eq-line.is-final {
-  background: var(--ok-soft);
-  border-color: var(--ok-border);
-  font-weight: 600;
+.mden {
+  width: 100%;
+  border-top: 1.4px solid currentColor;
+  padding: 0.16em 0.35em 0;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
 }
 
-.walk-eq-tag {
-  display: inline-block;
-  font-weight: 600;
+.mrad {
+  display: inline-flex;
+  align-items: center;
+}
+
+.mrad-bar {
+  border-top: 1.25px solid currentColor;
+  padding: 0.05em 0.18em 0;
+  margin-left: 0.04em;
+}
+
+.sol-subnote {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 0.8rem;
   color: var(--text-3);
-  margin-right: 8px;
 }
 
-.walk-eq-line.is-final .walk-eq-tag {
-  color: var(--ok-text);
+.sol-ellipsis-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  color: var(--text-3);
+  font-size: 0.84rem;
 }
 
 .walk-toggle-btn {
-  margin-top: 6px;
-  align-self: flex-start;
   font-family: var(--font-sans);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--accent);
-  background: transparent;
-  border: none;
-  padding: 3px 0;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  padding: 5px 14px;
   cursor: pointer;
+  transition: background 0.15s;
 }
 
 .walk-toggle-btn:hover {
-  text-decoration: underline;
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .final-answer-block {
-  padding-top: 16px;
+  padding-top: 20px;
   border-top: 1px solid var(--border);
 }
 
@@ -1406,5 +1503,9 @@ code {
 
   .canvas-wrap {
     height: 270px;
+  }
+
+  .math-expr {
+    font-size: 1.06rem;
   }
 }

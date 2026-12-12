@@ -182,54 +182,252 @@
     }
   }
 
-  function createWalkStep(numStr, titleText, descText, eqLines = []) {
-    const wrap = document.createElement('div');
-    wrap.className = 'walk-step';
+  // =========================================================================
+  // Textbook Math Typesetting Helpers (Pure DOM — No innerHTML / No CDN risk)
+  // =========================================================================
 
-    const num = document.createElement('div');
-    num.className = 'walk-num';
-    num.textContent = numStr;
+  function mSpan(cls, text) {
+    const el = document.createElement('span');
+    if (cls) el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
 
-    const body = document.createElement('div');
-    body.className = 'walk-body';
+  function mVar(name) {
+    return mSpan('mvar', name);
+  }
 
-    const title = document.createElement('div');
-    title.className = 'walk-title';
-    title.textContent = titleText;
-    body.appendChild(title);
+  function mOp(symbol) {
+    return mSpan('mop', symbol);
+  }
 
-    if (descText) {
-      const desc = document.createElement('p');
-      desc.className = 'walk-desc';
-      desc.textContent = descText;
-      body.appendChild(desc);
-    }
+  function mSup(baseNode, supContent) {
+    const wrap = document.createElement('span');
+    wrap.appendChild(typeof baseNode === 'string' ? document.createTextNode(baseNode) : baseNode);
+    const sup = document.createElement('sup');
+    if (typeof supContent === 'string') sup.textContent = supContent;
+    else sup.appendChild(supContent);
+    wrap.appendChild(sup);
+    return wrap;
+  }
 
-    if (eqLines.length > 0) {
-      const eqBox = document.createElement('div');
-      eqBox.className = 'walk-eqs';
-      eqLines.forEach((lineObj) => {
-        const line = document.createElement('div');
-        line.className = `walk-eq-line${lineObj.isFinal ? ' is-final' : ''}`;
-        if (lineObj.tag) {
-          const tagSpan = document.createElement('span');
-          tagSpan.className = 'walk-eq-tag';
-          tagSpan.textContent = lineObj.tag;
-          line.appendChild(tagSpan);
-        }
-        line.appendChild(document.createTextNode(lineObj.text));
-        eqBox.appendChild(line);
-      });
-      body.appendChild(eqBox);
-    }
+  function mSub(baseNode, subContent) {
+    const wrap = document.createElement('span');
+    wrap.appendChild(typeof baseNode === 'string' ? document.createTextNode(baseNode) : baseNode);
+    const sub = document.createElement('sub');
+    if (typeof subContent === 'string') sub.textContent = subContent;
+    else sub.appendChild(subContent);
+    wrap.appendChild(sub);
+    return wrap;
+  }
 
-    wrap.appendChild(num);
-    wrap.appendChild(body);
-    return { wrap, body };
+  function mFrac(numNodes, denNodes) {
+    const frac = document.createElement('span');
+    frac.className = 'mfrac';
+
+    const num = document.createElement('span');
+    num.className = 'mnum';
+    (Array.isArray(numNodes) ? numNodes : [numNodes]).forEach((n) => {
+      num.appendChild(typeof n === 'string' ? document.createTextNode(n) : n);
+    });
+
+    const den = document.createElement('span');
+    den.className = 'mden';
+    (Array.isArray(denNodes) ? denNodes : [denNodes]).forEach((n) => {
+      den.appendChild(typeof n === 'string' ? document.createTextNode(n) : n);
+    });
+
+    frac.appendChild(num);
+    frac.appendChild(den);
+    return frac;
   }
 
   /**
-   * Renders the detailed substituted step-by-step math solution in Section 3 (Computed Solution).
+   * Formats a number cleanly for textbook display (real minus signs, real × 10^k exponents).
+   */
+  function mNumNode(val, maxDec = 4) {
+    const span = document.createElement('span');
+    if (!Number.isFinite(val)) {
+      span.textContent = 'undefined';
+      return span;
+    }
+    if (Math.abs(val) < 1e-15) {
+      span.textContent = '0';
+      return span;
+    }
+    const neg = val < 0;
+    const abs = Math.abs(val);
+
+    if (abs < 1e-3 || abs >= 1e6) {
+      const [mant, expStr] = abs.toExponential(3).split('e');
+      const cleanMant = Number(mant).toString();
+      const expNum = parseInt(expStr, 10);
+      const signPrefix = neg ? '−' : '';
+      span.appendChild(document.createTextNode(`${signPrefix}${cleanMant} × 10`));
+      const sup = document.createElement('sup');
+      sup.textContent = expNum < 0 ? `−${Math.abs(expNum)}` : String(expNum);
+      span.appendChild(sup);
+      return span;
+    }
+
+    const rounded = Number(abs.toFixed(maxDec)).toString();
+    span.textContent = neg ? `−${rounded}` : rounded;
+    return span;
+  }
+
+  function mDisplay(...parts) {
+    const outer = document.createElement('div');
+    outer.className = 'math-display';
+    const expr = document.createElement('span');
+    expr.className = 'math-expr';
+    parts.forEach((p) => {
+      if (p === null || p === undefined) return;
+      expr.appendChild(typeof p === 'string' ? document.createTextNode(p) : p);
+    });
+    outer.appendChild(expr);
+    return outer;
+  }
+
+  function mInline(...parts) {
+    const span = document.createElement('span');
+    span.className = 'math-inline';
+    parts.forEach((p) => {
+      if (p === null || p === undefined) return;
+      span.appendChild(typeof p === 'string' ? document.createTextNode(p) : p);
+    });
+    return span;
+  }
+
+  /**
+   * Converts a MathParser AST directly into true textbook math DOM (vertical fractions,
+   * superscripts, square root bars, italic variables, proper minus signs).
+   */
+  function renderAstToMath(node, parentPrec = 0) {
+    if (!node) return document.createTextNode('');
+    const wrapParen = (inner) => {
+      const s = document.createElement('span');
+      s.appendChild(document.createTextNode('('));
+      s.appendChild(inner);
+      s.appendChild(document.createTextNode(')'));
+      return s;
+    };
+
+    switch (node.type) {
+      case 'number':
+        return mNumNode(node.value, 6);
+      case 'const':
+        return node.name === 'pi' ? document.createTextNode('π') : mVar(node.name);
+      case 'var':
+        return mVar('x');
+      case 'unary': {
+        const s = document.createElement('span');
+        s.appendChild(document.createTextNode('−'));
+        s.appendChild(renderAstToMath(node.arg, 3));
+        return parentPrec > 3 ? wrapParen(s) : s;
+      }
+      case 'func': {
+        if (node.name === 'sqrt') {
+          const rad = mSpan('mrad');
+          rad.appendChild(document.createTextNode('√'));
+          const bar = mSpan('mrad-bar');
+          bar.appendChild(renderAstToMath(node.arg, 0));
+          rad.appendChild(bar);
+          return rad;
+        }
+        const s = document.createElement('span');
+        s.appendChild(mSpan('mfn', node.name));
+        s.appendChild(document.createTextNode('('));
+        s.appendChild(renderAstToMath(node.arg, 0));
+        s.appendChild(document.createTextNode(')'));
+        return s;
+      }
+      case 'binary': {
+        if (node.op === '/') {
+          return mFrac(renderAstToMath(node.left, 0), renderAstToMath(node.right, 0));
+        }
+        if (node.op === '^') {
+          const baseNeedsParen =
+            node.left.type === 'binary' || node.left.type === 'unary';
+          const base = baseNeedsParen
+            ? wrapParen(renderAstToMath(node.left, 0))
+            : renderAstToMath(node.left, 4);
+          return mSup(base, renderAstToMath(node.right, 0));
+        }
+        const precMap = { '+': 1, '-': 1, '*': 2 };
+        const prec = precMap[node.op] || 0;
+        const leftNode = renderAstToMath(node.left, prec);
+        const rightNode = renderAstToMath(node.right, node.op === '-' ? prec + 1 : prec);
+        const s = document.createElement('span');
+        s.appendChild(leftNode);
+
+        if (node.op === '*') {
+          const leftIsNum = node.left.type === 'number';
+          const rightCanAttach =
+            node.right.type === 'var' ||
+            node.right.type === 'const' ||
+            node.right.type === 'func' ||
+            (node.right.type === 'binary' &&
+              node.right.op === '^' &&
+              (node.right.left.type === 'var' || node.right.left.type === 'const'));
+          if (!leftIsNum || !rightCanAttach) {
+            s.appendChild(mOp('·'));
+          }
+        } else if (node.op === '-') {
+          s.appendChild(mOp('−'));
+        } else {
+          s.appendChild(mOp('+'));
+        }
+        s.appendChild(rightNode);
+        return prec < parentPrec ? wrapParen(s) : s;
+      }
+      default:
+        return document.createTextNode('');
+    }
+  }
+
+  function createSolStep(stepNum, boldLead, restProseNodes, mathNodes = [], subnoteText = '') {
+    const li = document.createElement('li');
+    li.className = 'sol-item';
+
+    const num = document.createElement('div');
+    num.className = 'sol-num';
+    num.textContent = `${stepNum}.`;
+
+    const content = document.createElement('div');
+    content.className = 'sol-content';
+
+    const prose = document.createElement('p');
+    prose.className = 'sol-prose';
+    const strong = document.createElement('strong');
+    strong.textContent = boldLead;
+    prose.appendChild(strong);
+    (Array.isArray(restProseNodes) ? restProseNodes : [restProseNodes]).forEach((n) => {
+      if (!n) return;
+      prose.appendChild(typeof n === 'string' ? document.createTextNode(n) : n);
+    });
+    content.appendChild(prose);
+
+    if (mathNodes.length > 0) {
+      const stack = document.createElement('div');
+      stack.className = 'sol-math-stack';
+      mathNodes.forEach((m) => stack.appendChild(m));
+      content.appendChild(stack);
+    }
+
+    if (subnoteText) {
+      const note = document.createElement('p');
+      note.className = 'sol-subnote';
+      note.textContent = subnoteText;
+      content.appendChild(note);
+    }
+
+    li.appendChild(num);
+    li.appendChild(content);
+    return li;
+  }
+
+  /**
+   * Renders the textbook-style step-by-step math solution with centered vertical fractions.
    */
   function renderStepByStepWalkthrough(parsed, activeSol, solutionsCount) {
     dom.walkthroughContainer.textContent = '';
@@ -239,124 +437,235 @@
 
     const isBisect = activeSol.method === 'bisection';
     const p = activeSol.initialParams || {};
-    const rootLabel = solutionsCount > 1 ? `Root x${state.activeRootIndex + 1}` : 'Root x';
+    const iters = activeSol.iterations;
 
-    // Step 01: Rewrite in standard form f(x) = 0 + derivative or bracket check
-    const step1Lines = [{ tag: 'Standard Form:', text: `f(x) = ${parsed.fString} = 0` }];
+    // Top centered original equation banner (e.g., x^3 - 4x - 9 = 0 or 2x + 5 = 11)
+    const banner = document.createElement('div');
+    banner.className = 'sheet-equation-banner';
+    if (parsed.hasEquals && parsed.lhsAst && parsed.rhsAst) {
+      banner.appendChild(
+        mDisplay(renderAstToMath(parsed.lhsAst), mOp('='), renderAstToMath(parsed.rhsAst))
+      );
+    } else {
+      banner.appendChild(mDisplay(renderAstToMath(parsed.ast), mOp('='), '0'));
+    }
+    dom.walkthroughContainer.appendChild(banner);
+
+    const ol = document.createElement('ol');
+    ol.className = 'sol-steps';
+
+    // Step 1: Standard form & method formula with vertical fraction
     if (isBisect) {
       const fa0 = parsed.f(p.a);
       const fb0 = parsed.f(p.b);
-      step1Lines.push({
-        tag: 'Bracket Check:',
-        text: `a = ${fmtRoot(p.a)} → f(a) = ${fmtSci(fa0)},   b = ${fmtRoot(p.b)} → f(b) = ${fmtSci(fb0)}   (opposite signs)`
-      });
+      const step1Math = [
+        mDisplay(mVar('f'), '(', mVar('x'), ')', mOp('='), renderAstToMath(parsed.ast), mOp('='), '0'),
+        mDisplay(
+          mSup(mVar('c'), '(k)'),
+          mOp('='),
+          mFrac([mVar('a'), mOp('+'), mVar('b')], '2')
+        )
+      ];
+      ol.appendChild(
+        createSolStep(
+          1,
+          'Set up standard form and initial bracket',
+          [
+            ' where ',
+            mInline(mVar('f'), '(', mNumNode(p.a, 4), ') = ', mNumNode(fa0, 4)),
+            ' and ',
+            mInline(mVar('f'), '(', mNumNode(p.b, 4), ') = ', mNumNode(fb0, 4)),
+            ' have opposite signs:'
+          ],
+          step1Math
+        )
+      );
     } else {
-      step1Lines.push({ tag: 'Derivative:', text: `f′(x) = ${parsed.dfString}` });
-      step1Lines.push({ tag: 'Initial Guess:', text: `x₀ = ${fmtRoot(p.x0)}` });
+      const step1Math = [
+        mDisplay(mVar('f'), '(', mVar('x'), ')', mOp('='), renderAstToMath(parsed.ast), mOp('='), '0'),
+        mDisplay(mVar('f'), '′(', mVar('x'), ')', mOp('='), renderAstToMath(parsed.derivativeAst)),
+        mDisplay(
+          mSup(mVar('x'), '(k+1)'),
+          mOp('='),
+          mSup(mVar('x'), '(k)'),
+          mOp('−'),
+          mFrac(
+            [mVar('f'), '(', mSup(mVar('x'), '(k)'), ')'],
+            [mVar('f'), '′(', mSup(mVar('x'), '(k)'), ')']
+          )
+        )
+      ];
+      ol.appendChild(
+        createSolStep(
+          1,
+          'Rewrite into standard form and derivative',
+          [' using the Newton-Raphson iteration formula:'],
+          step1Math
+        )
+      );
     }
-    const step1 = createWalkStep(
-      '01',
-      isBisect
-        ? `Set up f(x) = 0 and Initial Bracket for ${rootLabel}`
-        : `Rewrite as f(x) = 0 and Compute Derivative f′(x)`,
-      parsed.hasEquals
-        ? `Move all terms of "${parsed.rawInput}" to one side to form f(x) = 0.`
-        : `Evaluate the expression in standard root-finding form f(x) = 0.`,
-      step1Lines
-    );
-    dom.walkthroughContainer.appendChild(step1.wrap);
 
-    // Step 02: Explicit iterative substitutions
-    const iters = activeSol.iterations;
-    const maxPreview = 6;
+    // Step 2..N: Iterations (collapse middle steps cleanly if > 5)
+    const maxPreview = 5;
     const needsCollapse = iters.length > maxPreview && !state.expandAllWalkSteps;
     const shownIters = needsCollapse
       ? [...iters.slice(0, 3), null, iters[iters.length - 1]]
       : iters;
 
-    const iterLines = shownIters.map((step) => {
+    let stepCounter = 2;
+
+    shownIters.forEach((step) => {
       if (!step) {
-        return {
-          tag: '···',
-          text: `${iters.length - 4} intermediate iterations omitted (click below to view all ${iters.length} steps)`
-        };
+        const ellipsisLi = document.createElement('li');
+        ellipsisLi.className = 'sol-ellipsis-row';
+        const dots = document.createElement('span');
+        dots.textContent = `⋮   ${iters.length - 4} intermediate iterations omitted`;
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'walk-toggle-btn';
+        toggleBtn.textContent = `Show all ${iters.length} iterations`;
+        toggleBtn.addEventListener('click', () => {
+          state.expandAllWalkSteps = true;
+          renderStepByStepWalkthrough(parsed, activeSol, solutionsCount);
+        });
+        ellipsisLi.appendChild(dots);
+        ellipsisLi.appendChild(toggleBtn);
+        ol.appendChild(ellipsisLi);
+        return;
       }
-      const isLast = step.iter === iters.length;
-      const errTxt = step.relErrorPercent === null ? '' : `   (|εₐ| = ${fmtSci(step.relErrorPercent)}%)`;
 
       if (isBisect) {
-        return {
-          tag: `Iter ${step.iter}:`,
-          text: `c = (${fmtNum(step.a)} + ${fmtNum(step.b)}) / 2 = ${fmtNum(step.c)},   f(c) = ${fmtSci(step.fc)}${errTxt}`,
-          isFinal: isLast
-        };
+        const sumAB = step.a + step.b;
+        const eq = mDisplay(
+          mSup(mVar('c'), `(${step.iter})`),
+          mOp('='),
+          mFrac([mNumNode(step.a, 4), mOp('+'), mNumNode(step.b, 4)], '2'),
+          mOp('='),
+          mFrac(mNumNode(sumAB, 4), '2'),
+          mOp('≈'),
+          mNumNode(step.c, 6)
+        );
+        const sideNote =
+          step.fa * step.fc < 0
+            ? `f(c) = ${fmtSci(step.fc)} has opposite sign to f(a) → keep left interval [${fmtRoot(step.a)}, ${fmtRoot(step.c)}]`
+            : `f(c) = ${fmtSci(step.fc)} has same sign as f(a) → keep right interval [${fmtRoot(step.c)}, ${fmtRoot(step.b)}]`;
+        const errPart =
+          step.relErrorPercent !== null ? ` · |εₐ| = ${fmtSci(step.relErrorPercent)}%` : '';
+
+        ol.appendChild(
+          createSolStep(
+            stepCounter++,
+            `Iteration ${step.iter}`,
+            [' (midpoint of interval ', mInline('[', mNumNode(step.a, 4), ', ', mNumNode(step.b, 4), ']'), '):'],
+            [eq],
+            sideNote + errPart
+          )
+        );
+      } else {
+        const delta = step.dfx !== 0 ? step.fx / step.dfx : 0;
+        const isAlreadyExact = Math.abs(step.fx) <= 1e-13;
+        let eq;
+        if (isAlreadyExact) {
+          eq = mDisplay(
+            mSup(mVar('x'), `(${step.iter})`),
+            mOp('='),
+            mNumNode(step.xNext, 6)
+          );
+        } else {
+          // Show full substituted fraction AND simplified intermediate step: x - f/f' = x ± |delta| ≈ x_next
+          const deltaOp = delta < 0 ? '+' : '−';
+          eq = mDisplay(
+            mSup(mVar('x'), `(${step.iter})`),
+            mOp('='),
+            mNumNode(step.x, 4),
+            mOp('−'),
+            mFrac(mNumNode(step.fx, 4), mNumNode(step.dfx, 4)),
+            mOp('='),
+            mNumNode(step.x, 4),
+            mOp(deltaOp),
+            mNumNode(Math.abs(delta), 4),
+            mOp('≈'),
+            mNumNode(step.xNext, 6)
+          );
+        }
+
+        const proseRest =
+          step.iter === 1
+            ? [' (starting from initial guess ', mInline(mSup(mVar('x'), '(0)'), ' = ', mNumNode(step.x, 4)), '):']
+            : [' (using the newest estimate ', mInline(mSup(mVar('x'), `(${step.iter - 1})`), ' = ', mNumNode(step.x, 6)), '):'];
+
+        const subnote =
+          step.relErrorPercent !== null
+            ? `Approximate relative error: |εₐ| = ${fmtSci(step.relErrorPercent)}%`
+            : '';
+
+        ol.appendChild(
+          createSolStep(stepCounter++, `Iteration ${step.iter}`, proseRest, [eq], subnote)
+        );
       }
-      return {
-        tag: `Iter ${step.iter}:`,
-        text: `x${step.iter} = ${fmtNum(step.x)} − (${fmtSci(step.fx)}) / (${fmtSci(step.dfx)}) = ${fmtNum(step.xNext)}${errTxt}`,
-        isFinal: isLast
-      };
     });
 
-    const step2 = createWalkStep(
-      '02',
-      isBisect
-        ? 'Apply Bisection Midpoint Formula Step-by-Step'
-        : 'Apply Newton-Raphson Formula Step-by-Step',
-      isBisect
-        ? 'Repeatedly bisect [a, b] and keep the subinterval where f(x) changes sign until tolerance ε is met:'
-        : 'Substitute xₙ, f(xₙ), and f′(xₙ) into xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ) until tolerance ε is met:',
-      iterLines
-    );
-
-    if (iters.length > maxPreview) {
-      const toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.className = 'walk-toggle-btn';
-      toggleBtn.textContent = state.expandAllWalkSteps
-        ? 'Show compact summary'
-        : `Show all ${iters.length} intermediate steps`;
-      toggleBtn.addEventListener('click', () => {
-        state.expandAllWalkSteps = !state.expandAllWalkSteps;
+    if (iters.length > maxPreview && state.expandAllWalkSteps) {
+      const collapseLi = document.createElement('li');
+      collapseLi.className = 'sol-ellipsis-row';
+      const collapseBtn = document.createElement('button');
+      collapseBtn.type = 'button';
+      collapseBtn.className = 'walk-toggle-btn';
+      collapseBtn.textContent = 'Show compact summary';
+      collapseBtn.addEventListener('click', () => {
+        state.expandAllWalkSteps = false;
         renderStepByStepWalkthrough(parsed, activeSol, solutionsCount);
       });
-      step2.body.appendChild(toggleBtn);
+      collapseLi.appendChild(collapseBtn);
+      ol.appendChild(collapseLi);
     }
-    dom.walkthroughContainer.appendChild(step2.wrap);
 
-    // Step 03: Verification & final conclusion
+    // Final Verification step
     const r = activeSol.root;
     const residual = parsed.f(r);
-    const verifyLines = [
-      {
-        tag: 'Substitute:',
-        text: `f(${fmtRoot(r)}) = ${fmtSci(residual)} ≈ 0`
-      }
+    const verifyMath = [
+      mDisplay(
+        mVar('f'),
+        '(',
+        mNumNode(r, 6),
+        ')',
+        mOp('='),
+        mNumNode(residual, 6),
+        mOp('≈'),
+        '0'
+      )
     ];
-    if (parsed.hasEquals && parsed.lhsFn && parsed.rhsFn) {
-      verifyLines.push({
-        tag: 'Balance Check:',
-        text: `LHS = ${fmtRoot(parsed.lhsFn(r))}   and   RHS = ${fmtRoot(parsed.rhsFn(r))}`
-      });
-    } else if (parsed.classification.isLinear) {
-      verifyLines.push({
-        tag: 'Exact Check:',
-        text: `Analytical linear root x = ${fmtRoot(parsed.classification.exactRoot)}`
-      });
-    }
-    verifyLines.push({
-      tag: 'Conclusion:',
-      text: `${rootLabel} ≈ ${fmtRoot(r)} (converged in ${iters.length} iteration${iters.length === 1 ? '' : 's'})`,
-      isFinal: true
-    });
 
-    const step3 = createWalkStep(
-      '03',
-      'Verify Approximate Root',
-      'Substitute the converged value back into the original equation to confirm accuracy:',
-      verifyLines
+    if (parsed.hasEquals && parsed.lhsFn && parsed.rhsFn) {
+      verifyMath.push(
+        mDisplay(
+          mSpan('mfn', 'LHS'),
+          mOp('='),
+          mNumNode(parsed.lhsFn(r), 6),
+          mOp(','),
+          '\u00A0\u00A0',
+          mSpan('mfn', 'RHS'),
+          mOp('='),
+          mNumNode(parsed.rhsFn(r), 6)
+        )
+      );
+    }
+
+    const rootTag = solutionsCount > 1 ? `Root x${state.activeRootIndex + 1}` : 'the root';
+    ol.appendChild(
+      createSolStep(
+        stepCounter,
+        'Verify the computed solution',
+        [
+          ` by substituting ${rootTag} `,
+          mInline(mVar('x'), ' ≈ ', mNumNode(r, 6)),
+          ' back into the equation:'
+        ],
+        verifyMath
+      )
     );
-    dom.walkthroughContainer.appendChild(step3.wrap);
+
+    dom.walkthroughContainer.appendChild(ol);
   }
 
   function renderMetrics(parsed, activeSol) {
