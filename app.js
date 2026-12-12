@@ -1021,6 +1021,23 @@
     }
   });
 
+  // Tactile click ripple for interactive buttons
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('.btn-primary, .btn-secondary, .seg-btn, .key, .preset, .tool-btn, .root-tab, .walk-toggle-btn');
+    if (!btn) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const ripple = document.createElement('span');
+    ripple.className = 'btn-ripple';
+    ripple.style.width = `${size}px`;
+    ripple.style.height = `${size}px`;
+    ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+    ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+    btn.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+  });
+
   updateMethodUI();
   solve();
 })();
