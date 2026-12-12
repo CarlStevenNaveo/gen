@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <!-- Minimal Architectural Top Bar -->
@@ -27,7 +27,7 @@
         </div>
         <div class="brand-copy">
           <div class="brand-title-row">
-            <h1>Numerical Equation Solver</h1>
+            <h1>Equation Solver</h1>
             <span class="course-pill">CE351</span>
           </div>
           <p class="brand-meta">Cebu Institute of Technology – University · Numerical Solutions for Civil Engineering</p>
@@ -79,7 +79,7 @@
               id="equation-input"
               type="text"
               value="x^3 - 4x - 9 = 0"
-              placeholder="Enter linear or nonlinear equation (e.g., 2x + 5 = 11 or x^3 - 4x - 9 = 0)"
+              placeholder="Enter linear or nonlinear equation (e.g., 2x + 5 = 11)"
               autocomplete="off"
               spellcheck="false"
               required
@@ -98,30 +98,29 @@
           </button>
         </div>
 
-        <!-- Symbol Insertion Toolbar -->
-        <div class="toolbar-row">
-          <span class="toolbar-label">Insert</span>
+        <!-- Symmetrical Math Symbol Grid -->
+        <div class="control-block">
+          <div class="block-label">Insert Symbol</div>
           <div class="keypad" id="math-keypad" aria-label="Mathematical symbol buttons">
-            <button type="button" class="key" data-insert="^2">x²</button>
-            <button type="button" class="key" data-insert="^3">x³</button>
-            <button type="button" class="key" data-insert="^">^</button>
-            <button type="button" class="key" data-insert="sqrt()">√( )</button>
-            <button type="button" class="key" data-insert="sin()">sin( )</button>
-            <button type="button" class="key" data-insert="cos()">cos( )</button>
-            <button type="button" class="key" data-insert="e^x">eˣ</button>
-            <button type="button" class="key" data-insert="ln()">ln( )</button>
-            <button type="button" class="key" data-insert="pi">π</button>
+            <button type="button" class="key" data-kind="power" data-insert="^2" data-empty="x^2">x²</button>
+            <button type="button" class="key" data-kind="power" data-insert="^3" data-empty="x^3">x³</button>
+            <button type="button" class="key" data-kind="power" data-insert="^" data-empty="x^">^</button>
+            <button type="button" class="key" data-kind="func" data-insert="sqrt(x)">√(x)</button>
+            <button type="button" class="key" data-kind="func" data-insert="sin(x)">sin(x)</button>
+            <button type="button" class="key" data-kind="func" data-insert="cos(x)">cos(x)</button>
+            <button type="button" class="key" data-kind="literal" data-insert="e^x">eˣ</button>
+            <button type="button" class="key" data-kind="func" data-insert="ln(x)">ln(x)</button>
+            <button type="button" class="key" data-kind="literal" data-insert="pi">π</button>
           </div>
         </div>
 
         <!-- Parsed Mathematical Form Strip -->
         <div id="live-preview" class="parsed-strip" aria-live="polite">
-          <div class="parsed-items">
+          <div class="parsed-grid">
             <div class="parsed-pair">
               <span class="parsed-key">Standard Form</span>
               <code id="preview-fx">f(x) = x^3 - 4x - 9 = 0</code>
             </div>
-            <div class="parsed-divider" aria-hidden="true"></div>
             <div class="parsed-pair">
               <span class="parsed-key">Derivative</span>
               <code id="preview-dfx">f′(x) = 3x^2 - 4</code>
@@ -130,22 +129,23 @@
           <span id="eq-type-badge" class="pill pill-neutral">Cubic (Degree 3)</span>
         </div>
 
-        <!-- Preset Equations -->
-        <div class="toolbar-row presets-row">
-          <span class="toolbar-label">Presets</span>
+        <!-- Symmetrical Preset Grid (3x2 desktop, 2x3 mobile) -->
+        <div class="control-block">
+          <div class="block-label">Sample Equations</div>
           <div class="presets-list">
             <button type="button" class="preset" data-eq="2x + 5 = 11">2x + 5 = 11</button>
             <button type="button" class="preset" data-eq="x^2 - 5x + 6 = 0">x² − 5x + 6 = 0</button>
             <button type="button" class="preset active" data-eq="x^3 - 4x - 9 = 0">x³ − 4x − 9 = 0</button>
             <button type="button" class="preset" data-eq="cos(x) = x">cos(x) = x</button>
             <button type="button" class="preset" data-eq="e^x - 4x = 0">eˣ − 4x = 0</button>
+            <button type="button" class="preset" data-eq="ln(x) + x = 2">ln(x) + x = 2</button>
           </div>
         </div>
 
         <!-- Solver Parameters -->
         <details class="settings-drawer">
           <summary>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
               <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
               <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
@@ -187,26 +187,25 @@
       <div class="panel-header">
         <div>
           <div class="eyebrow">Step 02 · Numerical Method Execution</div>
-          <div class="heading-inline">
-            <h2 id="steps-heading">Numerical Solution Steps (<span id="method-heading-name">Newton-Raphson</span>)</h2>
-            <span id="guide-tag" class="pill pill-accent">Open Method</span>
-          </div>
+          <h2 id="steps-heading">Numerical Solution Steps <span class="nowrap">(<span id="method-heading-name">Newton-Raphson</span>)</span></h2>
         </div>
-        <div class="steps-head-right">
+
+        <div class="meta-bar">
+          <span id="guide-tag" class="pill pill-accent">Open Method</span>
           <code id="guide-formula" class="formula-pill">xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</code>
-          <span id="steps-meta" class="meta-chip">5 steps</span>
+          <span id="steps-meta" class="meta-chip">x₀ = 3.51 · 5 steps</span>
         </div>
       </div>
 
       <!-- Root Switcher when multiple roots exist -->
       <div id="root-selector" class="root-tabs hidden"></div>
 
-      <!-- Iteration Table + Function Plot side by side -->
+      <!-- Iteration Table + Function Plot -->
       <div class="analysis-grid">
         <div class="subpanel table-subpanel">
           <div class="subpanel-head">
             <h3>Iteration Convergence Table</h3>
-            <span class="subpanel-note">Approximating x until |εₐ| ≤ ε</span>
+            <span class="subpanel-note">Stopping criterion: |εₐ| ≤ ε</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -297,9 +296,9 @@
     </div>
   </footer>
 
-  <script src="mathParser.js?v=9"></script>
-  <script src="numericalMethods.js?v=9"></script>
-  <script src="graph.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="mathParser.js?v=11"></script>
+  <script src="numericalMethods.js?v=11"></script>
+  <script src="graph.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

@@ -122,16 +122,43 @@
     if (localStorage.getItem('ce351-theme-v2') === 'light') applyTheme('light');
   } catch (_) {}
 
-  // Keypad symbol insertion
-  function insertSymbol(snippet) {
+  // Smart keypad symbol insertion (never produces syntax errors on empty input!)
+  function insertSymbol(btn) {
     const input = dom.eqInput;
+    const kind = btn.dataset.kind || 'literal';
+    const insertText = btn.dataset.insert || '';
+    const emptyText = btn.dataset.empty || insertText;
+
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
-    input.value = input.value.slice(0, start) + snippet + input.value.slice(end);
-    const pos = snippet.endsWith('()') ? start + snippet.length - 1 : start + snippet.length;
+    const before = input.value.slice(0, start);
+    const after = input.value.slice(end);
+    const prevNonSpace = before.trimEnd().slice(-1);
+
+    let snippet = insertText;
+    let selStartOffset = snippet.length;
+    let selEndOffset = snippet.length;
+
+    if (kind === 'power') {
+      // If empty or follows an operator/open-paren, prepend x so e.g. x² -> x^2
+      const attachesToValue = /[0-9xX)eE]$/.test(prevNonSpace);
+      snippet = attachesToValue ? insertText : emptyText;
+      selStartOffset = snippet.length;
+      selEndOffset = snippet.length;
+    } else if (kind === 'func') {
+      // Inserts e.g. sin(x) and highlights 'x' so user can either Solve immediately or overwrite 'x'
+      const xIdx = snippet.lastIndexOf('(x)');
+      if (xIdx !== -1) {
+        selStartOffset = xIdx + 1;
+        selEndOffset = xIdx + 2;
+      }
+    }
+
+    input.value = before + snippet + after;
     input.focus();
-    input.setSelectionRange(pos, pos);
+    input.setSelectionRange(start + selStartOffset, start + selEndOffset);
     updateLivePreview();
+    dom.presetBtns.forEach((b) => b.classList.toggle('active', b.dataset.eq === input.value.trim()));
   }
 
   function updateLivePreview() {
@@ -279,6 +306,16 @@
     return span;
   }
 
+  function mChunk(...parts) {
+    const span = document.createElement('span');
+    span.className = 'math-chunk';
+    parts.forEach((p) => {
+      if (p === null || p === undefined) return;
+      span.appendChild(typeof p === 'string' ? document.createTextNode(p) : p);
+    });
+    return span;
+  }
+
   function mDisplay(...parts) {
     const outer = document.createElement('div');
     outer.className = 'math-display';
@@ -421,7 +458,14 @@
     if (subnoteText) {
       const note = document.createElement('p');
       note.className = 'sol-subnote';
-      note.textContent = subnoteText;
+      if (Array.isArray(subnoteText)) {
+        subnoteText.forEach((n) => {
+          if (!n) return;
+          note.appendChild(typeof n === 'string' ? document.createTextNode(n) : n);
+        });
+      } else {
+        note.textContent = subnoteText;
+      }
       content.appendChild(note);
     }
 
@@ -541,20 +585,33 @@
       if (isBisect) {
         const sumAB = step.a + step.b;
         const eq = mDisplay(
-          mSup(mVar('c'), `(${step.iter})`),
-          mOp('='),
-          mFrac([mNumNode(step.a, 4), mOp('+'), mNumNode(step.b, 4)], '2'),
-          mOp('='),
-          mFrac(mNumNode(sumAB, 4), '2'),
-          mOp('≈'),
-          mNumNode(step.c, 6)
+          mChunk(
+            mSup(mVar('c'), `(${step.iter})`),
+            mOp('='),
+            mFrac([mNumNode(step.a, 4), mOp('+'), mNumNode(step.b, 4)], '2')
+          ),
+          mChunk(mOp('='), mFrac(mNumNode(sumAB, 4), '2')),
+          mChunk(mOp('≈'), mNumNode(step.c, 6))
         );
-        const sideNote =
+        const sideNodes =
           step.fa * step.fc < 0
-            ? `f(c) = ${fmtSci(step.fc)} has opposite sign to f(a) → keep left interval [${fmtRoot(step.a)}, ${fmtRoot(step.c)}]`
-            : `f(c) = ${fmtSci(step.fc)} has same sign as f(a) → keep right interval [${fmtRoot(step.c)}, ${fmtRoot(step.b)}]`;
-        const errPart =
-          step.relErrorPercent !== null ? ` · |εₐ| = ${fmtSci(step.relErrorPercent)}%` : '';
+            ? [
+                mInline(mVar('f'), '(', mVar('c'), ') = ', mNumNode(step.fc, 4)),
+                ' (opposite sign to ',
+                mInline(mVar('f'), '(', mVar('a'), ')'),
+                ') → keep ',
+                mInline('[', mNumNode(step.a, 4), ', ', mNumNode(step.c, 4), ']')
+              ]
+            : [
+                mInline(mVar('f'), '(', mVar('c'), ') = ', mNumNode(step.fc, 4)),
+                ' (same sign as ',
+                mInline(mVar('f'), '(', mVar('a'), ')'),
+                ') → keep ',
+                mInline('[', mNumNode(step.c, 4), ', ', mNumNode(step.b, 4), ']')
+              ];
+        if (step.relErrorPercent !== null) {
+          sideNodes.push(' · ', mInline('|', mSub(mVar('ε'), 'a'), '| = ', mNumNode(step.relErrorPercent, 4), '%'));
+        }
 
         ol.appendChild(
           createSolStep(
@@ -562,7 +619,7 @@
             `Iteration ${step.iter}`,
             [' (midpoint of interval ', mInline('[', mNumNode(step.a, 4), ', ', mNumNode(step.b, 4), ']'), '):'],
             [eq],
-            sideNote + errPart
+            sideNodes
           )
         );
       } else {
@@ -571,25 +628,26 @@
         let eq;
         if (isAlreadyExact) {
           eq = mDisplay(
-            mSup(mVar('x'), `(${step.iter})`),
-            mOp('='),
-            mNumNode(step.xNext, 6)
+            mChunk(mSup(mVar('x'), `(${step.iter})`), mOp('='), mNumNode(step.xNext, 6))
           );
         } else {
-          // Show full substituted fraction AND simplified intermediate step: x - f/f' = x ± |delta| ≈ x_next
+          // Grouped into atomic chunks so narrow screens only break cleanly before '=' or '≈'
           const deltaOp = delta < 0 ? '+' : '−';
           eq = mDisplay(
-            mSup(mVar('x'), `(${step.iter})`),
-            mOp('='),
-            mNumNode(step.x, 4),
-            mOp('−'),
-            mFrac(mNumNode(step.fx, 4), mNumNode(step.dfx, 4)),
-            mOp('='),
-            mNumNode(step.x, 4),
-            mOp(deltaOp),
-            mNumNode(Math.abs(delta), 4),
-            mOp('≈'),
-            mNumNode(step.xNext, 6)
+            mChunk(
+              mSup(mVar('x'), `(${step.iter})`),
+              mOp('='),
+              mNumNode(step.x, 4),
+              mOp('−'),
+              mFrac(mNumNode(step.fx, 4), mNumNode(step.dfx, 4))
+            ),
+            mChunk(
+              mOp('='),
+              mNumNode(step.x, 4),
+              mOp(deltaOp),
+              mNumNode(Math.abs(delta), 4)
+            ),
+            mChunk(mOp('≈'), mNumNode(step.xNext, 6))
           );
         }
 
@@ -598,13 +656,16 @@
             ? [' (starting from initial guess ', mInline(mSup(mVar('x'), '(0)'), ' = ', mNumNode(step.x, 4)), '):']
             : [' (using the newest estimate ', mInline(mSup(mVar('x'), `(${step.iter - 1})`), ' = ', mNumNode(step.x, 6)), '):'];
 
-        const subnote =
+        const subnoteNodes =
           step.relErrorPercent !== null
-            ? `Approximate relative error: |εₐ| = ${fmtSci(step.relErrorPercent)}%`
+            ? [
+                'Approximate relative error: ',
+                mInline('|', mSub(mVar('ε'), 'a'), '| = ', mNumNode(step.relErrorPercent, 4), '%')
+              ]
             : '';
 
         ol.appendChild(
-          createSolStep(stepCounter++, `Iteration ${step.iter}`, proseRest, [eq], subnote)
+          createSolStep(stepCounter++, `Iteration ${step.iter}`, proseRest, [eq], subnoteNodes)
         );
       }
     });
@@ -624,47 +685,36 @@
       ol.appendChild(collapseLi);
     }
 
-    // Final Verification step
+    // Final Verification step (grouped cleanly so '≈ 0' and 'RHS = 0' never break awkwardly)
     const r = activeSol.root;
     const residual = parsed.f(r);
     const verifyMath = [
       mDisplay(
-        mVar('f'),
-        '(',
-        mNumNode(r, 6),
-        ')',
-        mOp('='),
-        mNumNode(residual, 6),
-        mOp('≈'),
-        '0'
+        mChunk(mVar('f'), '(', mNumNode(r, 6), ')'),
+        mChunk(mOp('='), mNumNode(residual, 6)),
+        mChunk(mOp('≈'), '0')
       )
     ];
 
     if (parsed.hasEquals && parsed.lhsFn && parsed.rhsFn) {
       verifyMath.push(
         mDisplay(
-          mSpan('mfn', 'LHS'),
-          mOp('='),
-          mNumNode(parsed.lhsFn(r), 6),
-          mOp(','),
+          mChunk(mSpan('mfn', 'LHS'), mOp('='), mNumNode(parsed.lhsFn(r), 6), ','),
           '\u00A0\u00A0',
-          mSpan('mfn', 'RHS'),
-          mOp('='),
-          mNumNode(parsed.rhsFn(r), 6)
+          mChunk(mSpan('mfn', 'RHS'), mOp('='), mNumNode(parsed.rhsFn(r), 6))
         )
       );
     }
 
-    const rootTag = solutionsCount > 1 ? `Root x${state.activeRootIndex + 1}` : 'the root';
+    const rootNode =
+      solutionsCount > 1
+        ? mInline(mSub(mVar('x'), String(state.activeRootIndex + 1)), ' ≈ ', mNumNode(r, 6))
+        : mInline(mVar('x'), ' ≈ ', mNumNode(r, 6));
     ol.appendChild(
       createSolStep(
         stepCounter,
         'Verify the computed solution',
-        [
-          ` by substituting ${rootTag} `,
-          mInline(mVar('x'), ' ≈ ', mNumNode(r, 6)),
-          ' back into the equation:'
-        ],
+        [' by substituting ', rootNode, ' back into the equation:'],
         verifyMath
       )
     );
@@ -685,10 +735,10 @@
     const items = [
       { k: 'Residual f(x)', v: fmtSci(residual) },
       parsed.classification.isLinear
-        ? { k: 'Exact Analytical Check', v: `x = ${fmtRoot(parsed.classification.exactRoot)}` }
+        ? { k: 'Exact Linear Check', v: `x = ${fmtRoot(parsed.classification.exactRoot)}` }
         : parsed.hasEquals && parsed.lhsFn && parsed.rhsFn
-          ? { k: 'Verification (LHS = RHS)', v: `${fmtRoot(parsed.lhsFn(activeSol.root))} = ${fmtRoot(parsed.rhsFn(activeSol.root))}` }
-          : { k: 'Convergence Tolerance', v: `ε = ${dom.tolSelect.value}` },
+          ? { k: 'Balance Check', v: `${fmtRoot(parsed.lhsFn(activeSol.root))} = ${fmtRoot(parsed.rhsFn(activeSol.root))}` }
+          : { k: 'Tolerance', v: `ε = ${dom.tolSelect.value}` },
       { k: 'Iterations', v: `${activeSol.iterations.length} step${activeSol.iterations.length === 1 ? '' : 's'}` },
       { k: 'Method Applied', v: usedInfo ? usedInfo.shortName : activeSol.method }
     ];
@@ -893,6 +943,17 @@
       updateLivePreview();
       dom.errorBox.textContent = err.message;
       dom.errorBox.classList.remove('hidden');
+      dom.statusBadge.textContent = 'Syntax Error';
+      dom.statusBadge.className = 'pill pill-error';
+      dom.walkthroughContainer.textContent = '';
+      dom.rootsContainer.textContent = '';
+      dom.metricsBar.textContent = '';
+      dom.metricsBar.classList.add('hidden');
+      dom.thead.textContent = '';
+      dom.tbody.textContent = '';
+      renderEmptyTable();
+      dom.solutionNote.textContent = 'Fix the equation syntax above and click Compute Root.';
+      graph.setData(null, [], 0);
       return;
     }
 
@@ -962,7 +1023,7 @@
 
   dom.keypad.addEventListener('click', (e) => {
     const btn = e.target.closest('.key');
-    if (btn) insertSymbol(btn.dataset.insert);
+    if (btn) insertSymbol(btn);
   });
 
   dom.segBtns.forEach((btn) => {

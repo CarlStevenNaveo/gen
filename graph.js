@@ -253,8 +253,8 @@
           lo -= 4;
           hi += 4;
         } else {
-          lo -= span * 0.2;
-          hi += span * 0.2;
+          lo -= span * 0.28;
+          hi += span * 0.22;
         }
         yMin = lo;
         yMax = hi;
